@@ -69,7 +69,8 @@ impl Tool for WebFetchTool {
     fn definition(&self) -> ToolDefinition {
         ToolDefinition {
             name: "web_fetch".into(),
-            description: "Fetch the content of a specific HTTP(S) URL and return it decoded to text.".into(),
+            description:
+                "Fetch the content of a specific HTTP(S) URL and return it decoded to text.".into(),
             parameters: json!({
                 "type": "object",
                 "properties": {
@@ -128,9 +129,8 @@ impl Tool for WebFetchTool {
     }
 }
 
-static ANCHOR_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?is)<a\b([^>]*)>(.*?)</a>").expect("anchor regex is valid")
-});
+static ANCHOR_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?is)<a\b([^>]*)>(.*?)</a>").expect("anchor regex is valid"));
 static ATTR_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?is)([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)')"#)
         .expect("attribute regex is valid")
@@ -161,7 +161,9 @@ fn decode_entities(text: &str) -> String {
                 "apos" => Some('\''),
                 "nbsp" => Some(' '),
                 _ if entity.starts_with("#x") || entity.starts_with("#X") => {
-                    u32::from_str_radix(&entity[2..], 16).ok().and_then(char::from_u32)
+                    u32::from_str_radix(&entity[2..], 16)
+                        .ok()
+                        .and_then(char::from_u32)
                 }
                 _ if entity.starts_with('#') => {
                     entity[1..].parse::<u32>().ok().and_then(char::from_u32)
@@ -188,7 +190,10 @@ fn clean_html(inner: &str, max_chars: usize) -> String {
     if collapsed.chars().count() <= max_chars {
         return collapsed;
     }
-    let mut out: String = collapsed.chars().take(max_chars.saturating_sub(1)).collect();
+    let mut out: String = collapsed
+        .chars()
+        .take(max_chars.saturating_sub(1))
+        .collect();
     out.push('…');
     out
 }
@@ -261,7 +266,9 @@ fn parse_ddg_html(html: &str, max_results: usize) -> Vec<SearchHit> {
                 break;
             }
             let Some(href) = href else { continue };
-            let Some(url) = resolve_ddg_url(&href) else { continue };
+            let Some(url) = resolve_ddg_url(&href) else {
+                continue;
+            };
             hits.push(SearchHit {
                 title: clean_html(inner, 300),
                 url,
@@ -414,5 +421,57 @@ impl Tool for WebSearchTool {
             }
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ddg_parser_extracts_titles_urls_and_snippets() {
+        let html = r#"
+            <div class="result">
+              <a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fpage%3Fx%3D1%26y%3D2&amp;rut=abc">Example <b>Title</b></a>
+              <a class="result__snippet" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fpage">A &amp; B <b>snippet</b> here</a>
+            </div>
+            <div class="result">
+              <a class="result__a" href="https://rust-lang.org/">Rust</a>
+              <a class="result__snippet">Safe &amp; fast</a>
+            </div>
+            <a class="result__a" href="//duckduckgo.com/y.js?ad=1">Ad</a>
+        "#;
+        let hits = parse_ddg_html(html, 10);
+        assert_eq!(hits.len(), 2, "{hits:?}");
+        assert_eq!(hits[0].title, "Example Title");
+        assert_eq!(hits[0].url, "https://example.com/page?x=1&y=2");
+        assert_eq!(hits[0].snippet, "A & B snippet here");
+        assert_eq!(hits[1].title, "Rust");
+        assert_eq!(hits[1].url, "https://rust-lang.org/");
+        assert_eq!(hits[1].snippet, "Safe & fast");
+        assert_eq!(parse_ddg_html(html, 1).len(), 1);
+    }
+
+    #[test]
+    fn ddg_url_resolution_skips_unsafe_or_external_redirects() {
+        assert_eq!(
+            resolve_ddg_url("//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fa%3Fb%3D1")
+                .as_deref(),
+            Some("https://example.com/a?b=1")
+        );
+        assert_eq!(resolve_ddg_url("javascript:alert(1)"), None);
+        assert_eq!(resolve_ddg_url("//duckduckgo.com/y.js?ad=1"), None);
+        assert_eq!(
+            resolve_ddg_url("https://example.org/path"),
+            Some("https://example.org/path".into())
+        );
+    }
+
+    #[test]
+    fn html_entity_decoding_handles_named_and_numeric_entities() {
+        assert_eq!(
+            decode_entities("a &amp; b &#39;c&#x27; &lt;d&gt; &unknown; &"),
+            "a & b 'c' <d> &unknown; &"
+        );
     }
 }

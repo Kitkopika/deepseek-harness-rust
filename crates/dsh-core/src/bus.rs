@@ -37,6 +37,9 @@ impl EventBus {
         let _ = self.tx.send(event);
     }
     pub fn emit(&self, event: impl Into<String>, args: Vec<Value>) {
-        self.send(BusEvent::Forwarded { event: event.into(), args });
+        self.send(BusEvent::Forwarded {
+            event: event.into(),
+            args,
+        });
     }
 }

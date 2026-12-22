@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -7,7 +7,7 @@ use dsh_core::{DshError, Result, ToolDefinition};
 use serde_json::{json, Value};
 
 use crate::file_tools::{
-    allowed_roots, commit_changes, ensure_can_write, ensure_not_cancelled, looks_binary,
+    commit_changes, display_path, ensure_can_write, ensure_not_cancelled, looks_binary,
     relative_display, resolve_path, Access, FileChange,
 };
 use crate::util::{arg_str, tool_err};
@@ -25,21 +25,37 @@ struct Hunk {
 
 impl Hunk {
     fn implicit() -> Self {
-        Self { header: None, old_lines: Vec::new(), new_lines: Vec::new(), eof_anchor: false }
+        Self {
+            header: None,
+            old_lines: Vec::new(),
+            new_lines: Vec::new(),
+            eof_anchor: false,
+        }
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum PatchOp {
-    Add { path: String, lines: Vec<String> },
-    Delete { path: String },
-    Update { path: String, move_to: Option<String>, hunks: Vec<Hunk> },
+    Add {
+        path: String,
+        lines: Vec<String>,
+    },
+    Delete {
+        path: String,
+    },
+    Update {
+        path: String,
+        move_to: Option<String>,
+        hunks: Vec<Hunk>,
+    },
 }
 
 fn section_path(rest: &str, header: &str, line_number: usize) -> Result<String> {
     let path = rest.trim();
     if path.is_empty() {
-        return Err(tool_err(format!("line {line_number}: `{header}` requires a path")));
+        return Err(tool_err(format!(
+            "line {line_number}: `{header}` requires a path"
+        )));
     }
     Ok(path.to_string())
 }
@@ -110,7 +126,10 @@ fn parse_patch(input: &str) -> Result<Vec<PatchOp>> {
                     )));
                 }
             }
-            ops.push(PatchOp::Add { path, lines: content_lines });
+            ops.push(PatchOp::Add {
+                path,
+                lines: content_lines,
+            });
         } else if let Some(rest) = line.strip_prefix("*** Delete File:") {
             let path = section_path(rest, "*** Delete File:", line_number)?;
             index += 1;
@@ -204,7 +223,11 @@ fn parse_patch(input: &str) -> Result<Vec<PatchOp>> {
                     "`*** Update File: {path}` has no hunks and no `*** Move to:` destination"
                 )));
             }
-            ops.push(PatchOp::Update { path, move_to, hunks });
+            ops.push(PatchOp::Update {
+                path,
+                move_to,
+                hunks,
+            });
         } else {
             return Err(tool_err(format!(
                 "line {line_number}: unexpected line in patch: `{line}`"
@@ -304,6 +327,12 @@ fn apply_hunks(original: &str, hunks: &[Hunk], display: &str) -> Result<String> 
             )));
         }
         let hint_start = resolve_search_start(&lines, hunk, cursor, display)?;
+        let numeric_header = hunk
+            .header
+            .as_deref()
+            .map(str::trim)
+            .and_then(unified_start)
+            .is_some();
         let position = if hunk.eof_anchor {
             let start = lines.len().checked_sub(hunk.old_lines.len()).ok_or_else(|| {
                 tool_err(format!(
@@ -317,14 +346,27 @@ fn apply_hunks(original: &str, hunks: &[Hunk], display: &str) -> Result<String> 
             }
             start
         } else if hunk.old_lines.is_empty() {
-            if hunk.header.as_deref().is_some_and(|header| !header.trim().is_empty()) && !hunk.eof_anchor {
+            let has_hint = hunk
+                .header
+                .as_deref()
+                .is_some_and(|header| !header.trim().is_empty());
+            if has_hint && !numeric_header {
                 // With an @@ context hint and a pure insertion, insert after the matched line.
                 (hint_start + 1).min(lines.len())
             } else {
                 hint_start
             }
         } else {
-            match find_subsequence(&lines, &hunk.old_lines, hint_start) {
+            let found = find_subsequence(&lines, &hunk.old_lines, hint_start).or_else(|| {
+                // Numeric unified-diff line numbers refer to the original file, which
+                // may have shifted after earlier hunks; retry from the current cursor.
+                if numeric_header && hint_start > cursor {
+                    find_subsequence(&lines, &hunk.old_lines, cursor)
+                } else {
+                    None
+                }
+            });
+            match found {
                 Some(position) => position,
                 None => {
                     let context = hunk
@@ -339,7 +381,10 @@ fn apply_hunks(original: &str, hunks: &[Hunk], display: &str) -> Result<String> 
                 }
             }
         };
-        lines.splice(position..position + hunk.old_lines.len(), hunk.new_lines.iter().cloned());
+        lines.splice(
+            position..position + hunk.old_lines.len(),
+            hunk.new_lines.iter().cloned(),
+        );
         cursor = position + hunk.new_lines.len();
     }
     Ok(join_lines(&lines, trailing_newline, crlf))
@@ -347,10 +392,9 @@ fn apply_hunks(original: &str, hunks: &[Hunk], display: &str) -> Result<String> 
 
 fn read_disk_file(path: &Path) -> Result<Option<Vec<u8>>> {
     match fs::metadata(path) {
-        Ok(metadata) if metadata.is_dir() => Err(tool_err(format!(
-            "`{}` is a directory",
-            display_path(path)
-        ))),
+        Ok(metadata) if metadata.is_dir() => {
+            Err(tool_err(format!("`{}` is a directory", display_path(path))))
+        }
         Ok(_) => fs::read(path).map(Some).map_err(DshError::Io),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(DshError::Io(error)),
@@ -457,7 +501,11 @@ impl Tool for ApplyPatchTool {
                     track_path(&mut touched, &resolved);
                     summary.push(format!("D {}", relative_display(ctx, &resolved)));
                 }
-                PatchOp::Update { path, move_to, hunks } => {
+                PatchOp::Update {
+                    path,
+                    move_to,
+                    hunks,
+                } => {
                     let source = resolve_path(ctx, path, Access::Write)?;
                     let Some(bytes) = vfs.read(&source)? else {
                         return Err(tool_err(format!(
@@ -508,23 +556,111 @@ impl Tool for ApplyPatchTool {
             let original = vfs.original(path)?;
             let new = vfs.states.get(path).cloned().flatten();
             if original != new {
-                let original = if original.is_some() {
-                    original
-                } else {
-                    vfs.originals.get(path).cloned().flatten()
-                };
-                changes.push(FileChange { path: path.clone(), original, new });
+                changes.push(FileChange {
+                    path: path.clone(),
+                    original,
+                    new,
+                });
             }
         }
         // Renames and creates first; deletes last so a failed delete can roll back writes.
         changes.sort_by_key(|change| change.new.is_none());
         ensure_not_cancelled(ctx)?;
-        commit_changes(&changes).map_err(|error| tool_err(format!("apply_patch failed: {error}")))?;
+        commit_changes(&changes)
+            .map_err(|error| tool_err(format!("apply_patch failed: {error}")))?;
         Ok(format!(
             "Success. Applied {} operation{}:\n{}",
             summary.len(),
             if summary.len() == 1 { "" } else { "s" },
             summary.join("\n")
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn commit_changes_rolls_back_earlier_renames_on_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = dir.path().join("a.txt");
+        fs::write(&a, "old").unwrap();
+        let blocked = dir.path().join("blocked");
+        fs::create_dir(&blocked).unwrap();
+        let changes = vec![
+            FileChange {
+                path: a.clone(),
+                original: Some(b"old".to_vec()),
+                new: Some(b"new".to_vec()),
+            },
+            FileChange {
+                path: blocked.clone(),
+                original: None,
+                new: Some(b"x".to_vec()),
+            },
+        ];
+        let error =
+            commit_changes(&changes).expect_err("renaming a file onto a directory must fail");
+        assert!(error.contains("rolled back 1 earlier change"), "{error}");
+        assert_eq!(fs::read(&a).unwrap(), b"old");
+        assert!(blocked.is_dir());
+        let leftovers: Vec<String> = fs::read_dir(dir.path())
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .filter(|name| name.ends_with(".tmp"))
+            .collect();
+        assert!(
+            leftovers.is_empty(),
+            "temporary files left behind: {leftovers:?}"
+        );
+    }
+
+    #[test]
+    fn apply_hunks_honors_context_hint_and_eof_anchor() {
+        let original = "fn a() {\n    one();\n}\n\nfn b() {\n    two();\n}\n";
+        let hunks = vec![Hunk {
+            header: Some("fn b() {".into()),
+            old_lines: vec!["fn b() {".into(), "    two();".into(), "}".into()],
+            new_lines: vec!["fn b() {".into(), "    TWO();".into(), "}".into()],
+            eof_anchor: true,
+        }];
+        let updated = apply_hunks(original, &hunks, "x.rs").unwrap();
+        assert_eq!(
+            updated,
+            "fn a() {\n    one();\n}\n\nfn b() {\n    TWO();\n}\n"
+        );
+
+        let mismatch = vec![Hunk {
+            header: Some("fn a() {".into()),
+            old_lines: vec!["    absent();".into()],
+            new_lines: vec!["    present();".into()],
+            eof_anchor: false,
+        }];
+        assert!(apply_hunks(original, &mismatch, "x.rs").is_err());
+    }
+
+    #[test]
+    fn apply_hunks_supports_multiple_hunks_and_numeric_headers() {
+        let original = "a\nb\nc\nd\ne\n";
+        let hunks = vec![
+            Hunk {
+                header: Some("-1,2 +1,3 @@".into()),
+                old_lines: vec!["a".into(), "b".into()],
+                new_lines: vec!["a".into(), "B".into(), "b2".into()],
+                eof_anchor: false,
+            },
+            Hunk {
+                header: Some("-4,2 +5,2 @@".into()),
+                old_lines: vec!["d".into(), "e".into()],
+                new_lines: vec!["D".into(), "e".into()],
+                eof_anchor: false,
+            },
+        ];
+        assert_eq!(
+            apply_hunks(original, &hunks, "x.txt").unwrap(),
+            "a\nB\nb2\nc\nD\ne\n"
+        );
     }
 }

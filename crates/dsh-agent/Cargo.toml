@@ -8,6 +8,8 @@ license.workspace = true
 async-trait.workspace = true
 chrono.workspace = true
 dsh-core = { path = "../dsh-core" }
+dsh-extensions = { path = "../dsh-extensions" }
+dsh-mcp = { path = "../dsh-mcp" }
 dsh-provider = { path = "../dsh-provider" }
 dsh-storage = { path = "../dsh-storage" }
 dsh-tools = { path = "../dsh-tools" }

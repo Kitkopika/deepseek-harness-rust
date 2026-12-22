@@ -24,6 +24,11 @@ impl WorkspaceStore {
         self.load_unlocked()
     }
 
+    pub fn save_doc(&self, doc: &Value) -> Result<()> {
+        let _guard = self.lock.lock();
+        self.save_unlocked(doc)
+    }
+
     fn load_unlocked(&self) -> Value {
         let mut doc = json!({
             "unit": {"name": "workspace", "version": 2},
@@ -77,7 +82,9 @@ impl WorkspaceStore {
             "createdAt": now.to_rfc3339(),
             "updatedAt": now.to_rfc3339()
         });
-        let root = doc.as_object_mut().ok_or_else(|| DshError::Storage("workspace document is not an object".into()))?;
+        let root = doc
+            .as_object_mut()
+            .ok_or_else(|| DshError::Storage("workspace document is not an object".into()))?;
         let global = root
             .entry("global")
             .or_insert_with(|| json!({}))
@@ -99,7 +106,9 @@ impl WorkspaceStore {
             .entry("workspaces")
             .or_insert_with(|| json!({}))
             .as_object_mut()
-            .ok_or_else(|| DshError::Storage("workspace.tables.workspaces is not an object".into()))?;
+            .ok_or_else(|| {
+                DshError::Storage("workspace.tables.workspaces is not an object".into())
+            })?;
         workspaces.insert(id.clone(), row);
         self.save_unlocked(&doc)?;
         Ok(id)
@@ -112,7 +121,10 @@ impl WorkspaceStore {
             .pointer("/global/defaultWorkspaceId")
             .and_then(Value::as_str)
             .map(str::to_owned);
-        let Some(workspaces) = doc.pointer_mut("/tables/workspaces").and_then(Value::as_object_mut) else {
+        let Some(workspaces) = doc
+            .pointer_mut("/tables/workspaces")
+            .and_then(Value::as_object_mut)
+        else {
             return Ok(());
         };
         let mut target: Option<String> = workspaces
@@ -139,6 +151,35 @@ impl WorkspaceStore {
         self.save_unlocked(&doc)
     }
 
+    pub fn attach_session_to(&self, workspace_id: &str, session_id: &str) -> Result<()> {
+        let _guard = self.lock.lock();
+        let mut doc = self.load_unlocked();
+        let Some(workspaces) = doc
+            .pointer_mut("/tables/workspaces")
+            .and_then(Value::as_object_mut)
+        else {
+            return Ok(());
+        };
+        let Some(row) = workspaces.get_mut(workspace_id) else {
+            return Ok(());
+        };
+        if let Some(ids) = row.get_mut("sessionIds").and_then(Value::as_array_mut) {
+            ids.retain(|v| v.as_str() != Some(session_id));
+            ids.insert(0, json!(session_id));
+        } else {
+            row["sessionIds"] = json!([session_id]);
+        }
+        row["updatedAt"] = json!(Utc::now().to_rfc3339());
+        self.save_unlocked(&doc)
+    }
+
+    pub fn path_of(&self, workspace_id: &str) -> Option<String> {
+        let doc = self.load_doc();
+        doc.pointer(&format!("/tables/workspaces/{workspace_id}/path"))
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+    }
+
     pub fn create(&self, path: &str, title: Option<&str>) -> Result<Value> {
         let _guard = self.lock.lock();
         let mut doc = self.load_unlocked();
@@ -148,7 +189,11 @@ impl WorkspaceStore {
         std::fs::create_dir_all(&path_buf)?;
         let title = title
             .map(str::to_owned)
-            .or_else(|| path_buf.file_name().map(|n| n.to_string_lossy().to_string()))
+            .or_else(|| {
+                path_buf
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+            })
             .unwrap_or_else(|| "workspace".into());
         let row = json!({
             "path": path,
@@ -157,9 +202,20 @@ impl WorkspaceStore {
             "createdAt": now,
             "updatedAt": now
         });
-        let global = doc.pointer_mut("/global").and_then(Value::as_object_mut).ok_or_else(|| DshError::Storage("missing workspace global".into()))?;
-        global.entry("workspaceIds").or_insert_with(|| json!([])).as_array_mut().ok_or_else(|| DshError::Storage("workspaceIds not array".into()))?.insert(0, json!(id));
-        doc.pointer_mut("/tables/workspaces").and_then(Value::as_object_mut).ok_or_else(|| DshError::Storage("missing workspaces table".into()))?.insert(id.clone(), row);
+        let global = doc
+            .pointer_mut("/global")
+            .and_then(Value::as_object_mut)
+            .ok_or_else(|| DshError::Storage("missing workspace global".into()))?;
+        global
+            .entry("workspaceIds")
+            .or_insert_with(|| json!([]))
+            .as_array_mut()
+            .ok_or_else(|| DshError::Storage("workspaceIds not array".into()))?
+            .insert(0, json!(id));
+        doc.pointer_mut("/tables/workspaces")
+            .and_then(Value::as_object_mut)
+            .ok_or_else(|| DshError::Storage("missing workspaces table".into()))?
+            .insert(id.clone(), row);
         self.save_unlocked(&doc)?;
         Ok(json!({"workspaceId": id, "title": title, "path": path}))
     }
@@ -167,7 +223,9 @@ impl WorkspaceStore {
     pub fn set_archived(&self, session_id: &str, archived: bool) -> Result<()> {
         let _guard = self.lock.lock();
         let mut doc = self.load_unlocked();
-        let ids = doc.pointer_mut("/global/archivedSessionIds").and_then(Value::as_array_mut);
+        let ids = doc
+            .pointer_mut("/global/archivedSessionIds")
+            .and_then(Value::as_array_mut);
         if let Some(ids) = ids {
             ids.retain(|v| v.as_str() != Some(session_id));
             if archived {

@@ -2,6 +2,8 @@
 
 pub mod deepseek;
 pub mod sse;
+mod translate;
+mod wire;
 
 pub use deepseek::{DeepSeekProvider, ProviderError};
 pub use sse::{SseDecoder, SseEvent};

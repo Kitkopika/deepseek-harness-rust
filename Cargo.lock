@@ -952,6 +952,8 @@ dependencies = [
  "async-trait",
  "chrono",
  "dsh-core",
+ "dsh-extensions",
+ "dsh-mcp",
  "dsh-provider",
  "dsh-storage",
  "dsh-tools",
@@ -971,7 +973,9 @@ name = "dsh-cli"
 version = "0.3.0-rc.4"
 dependencies = [
  "anyhow",
+ "async-trait",
  "clap",
+ "dsh-agent",
  "dsh-core",
  "dsh-server",
  "tokio",
@@ -983,21 +987,20 @@ dependencies = [
 name = "dsh-core"
 version = "0.3.0-rc.4"
 dependencies = [
- "async-trait",
  "chrono",
+ "dirs",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
- "tokio-util",
- "tracing",
- "uuid",
 ]
 
 [[package]]
 name = "dsh-desktop"
 version = "0.3.0-rc.4"
 dependencies = [
+ "async-trait",
+ "dsh-agent",
  "dsh-core",
  "dsh-server",
  "serde",
@@ -1005,6 +1008,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1015,8 +1019,9 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
+ "tempfile",
  "tokio",
- "walkdir",
+ "tracing",
 ]
 
 [[package]]
@@ -1029,6 +1034,7 @@ dependencies = [
  "reqwest 0.12.28",
  "serde",
  "serde_json",
+ "serde_yaml",
  "tempfile",
  "tokio",
  "tracing",
@@ -1042,15 +1048,16 @@ dependencies = [
  "async-trait",
  "axum",
  "bytes",
+ "chrono",
  "dsh-core",
  "futures-util",
  "rand 0.8.8",
+ "regex",
  "reqwest 0.12.28",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
- "tokio-util",
  "tracing",
  "url",
 ]
@@ -1059,15 +1066,13 @@ dependencies = [
 name = "dsh-server"
 version = "0.3.0-rc.4"
 dependencies = [
+ "async-trait",
  "axum",
- "base64 0.22.1",
- "dsh-agent",
+ "chrono",
+ "dirs",
  "dsh-core",
  "dsh-extensions",
- "dsh-mcp",
- "dsh-provider",
  "dsh-storage",
- "dsh-tools",
  "futures-util",
  "include_dir",
  "parking_lot",
@@ -1081,6 +1086,7 @@ dependencies = [
  "tower-http",
  "tracing",
  "uuid",
+ "walkdir",
 ]
 
 [[package]]
@@ -1113,7 +1119,6 @@ dependencies = [
  "globset",
  "ignore",
  "libc",
- "parking_lot",
  "regex",
  "reqwest 0.12.28",
  "serde",

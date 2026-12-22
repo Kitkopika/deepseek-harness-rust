@@ -10,7 +10,9 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow.workspace = true
+async-trait.workspace = true
 clap.workspace = true
+dsh-agent = { path = "../dsh-agent" }
 dsh-core = { path = "../dsh-core" }
 dsh-server = { path = "../dsh-server" }
 tokio.workspace = true

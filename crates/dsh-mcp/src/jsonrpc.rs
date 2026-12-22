@@ -17,7 +17,11 @@ pub struct RpcError {
 
 impl RpcError {
     pub fn new(code: i64, message: impl Into<String>) -> Self {
-        Self { code, message: message.into(), data: None }
+        Self {
+            code,
+            message: message.into(),
+            data: None,
+        }
     }
 
     /// Map a JSON-RPC error response into the harness error type.
@@ -30,18 +34,38 @@ impl RpcError {
             -32603 => "internal error",
             _ => "server error",
         };
-        let data = self.data.as_ref().map(|value| format!(": {value}")).unwrap_or_default();
-        DshError::Mcp(format!("JSON-RPC {kind} ({}): {}{}", self.code, self.message, data))
+        let data = self
+            .data
+            .as_ref()
+            .map(|value| format!(": {value}"))
+            .unwrap_or_default();
+        DshError::Mcp(format!(
+            "JSON-RPC {kind} ({}): {}{}",
+            self.code, self.message, data
+        ))
     }
 }
 
 /// One decoded JSON-RPC message.
 #[derive(Debug, Clone, PartialEq)]
 pub enum RpcMessage {
-    Request { id: Value, method: String, params: Option<Value> },
-    Notification { method: String, params: Option<Value> },
-    Response { id: Value, result: Value },
-    Error { id: Value, error: RpcError },
+    Request {
+        id: Value,
+        method: String,
+        params: Option<Value>,
+    },
+    Notification {
+        method: String,
+        params: Option<Value>,
+    },
+    Response {
+        id: Value,
+        result: Value,
+    },
+    Error {
+        id: Value,
+        error: RpcError,
+    },
 }
 
 fn invalid(message: impl Into<String>) -> DshError {
@@ -70,17 +94,30 @@ pub fn parse_message(value: Value) -> Result<RpcMessage> {
         return Err(invalid("jsonrpc must be \"2.0\""));
     }
     let id = object.get("id").cloned();
-    let method = object.get("method").and_then(Value::as_str).map(str::to_owned);
+    let method = object
+        .get("method")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
     match (id, method) {
-        (Some(id), Some(method)) => Ok(RpcMessage::Request { id, method, params: object.get("params").cloned() }),
-        (None, Some(method)) => Ok(RpcMessage::Notification { method, params: object.get("params").cloned() }),
+        (Some(id), Some(method)) => Ok(RpcMessage::Request {
+            id,
+            method,
+            params: object.get("params").cloned(),
+        }),
+        (None, Some(method)) => Ok(RpcMessage::Notification {
+            method,
+            params: object.get("params").cloned(),
+        }),
         (Some(id), None) => {
             if let Some(error) = object.get("error") {
                 let error: RpcError = serde_json::from_value(error.clone())
                     .map_err(|e| invalid(format!("malformed error object: {e}")))?;
                 Ok(RpcMessage::Error { id, error })
             } else if let Some(result) = object.get("result") {
-                Ok(RpcMessage::Response { id, result: result.clone() })
+                Ok(RpcMessage::Response {
+                    id,
+                    result: result.clone(),
+                })
             } else {
                 Err(invalid("response has neither result nor error"))
             }
@@ -117,7 +154,10 @@ pub fn response_error(id: &Value, code: i64, message: &str) -> Value {
 
 /// MCP cancellation notification for a client request.
 pub fn cancelled_notification(id: u64, reason: &str) -> Value {
-    notification_message("notifications/cancelled", Some(json!({ "requestId": id, "reason": reason })))
+    notification_message(
+        "notifications/cancelled",
+        Some(json!({ "requestId": id, "reason": reason })),
+    )
 }
 
 /// Reply to a server-initiated request. Only `ping` is supported; everything else is method-not-found.
@@ -130,7 +170,8 @@ pub fn reply_to_server_request(id: &Value, method: &str, _params: Option<&Value>
 
 /// Numeric request id used by this client; non-numeric ids never match a pending request.
 pub fn id_as_u64(id: &Value) -> Option<u64> {
-    id.as_u64().or_else(|| id.as_str().and_then(|s| s.parse().ok()))
+    id.as_u64()
+        .or_else(|| id.as_str().and_then(|s| s.parse().ok()))
 }
 
 /// One parsed Server-Sent Event.
@@ -183,10 +224,7 @@ impl SseParser {
         }
         self.buf.extend_from_slice(chunk);
         let mut events = Vec::new();
-        loop {
-            let Some(pos) = self.buf.iter().position(|b| *b == b'\n' || *b == b'\r') else {
-                break;
-            };
+        while let Some(pos) = self.buf.iter().position(|b| *b == b'\n' || *b == b'\r') {
             let mut consume = pos + 1;
             if self.buf[pos] == b'\r' {
                 if pos + 1 == self.buf.len() {
@@ -208,7 +246,10 @@ impl SseParser {
     }
 
     fn too_large(&self) -> DshError {
-        DshError::Protocol(format!("SSE event exceeds the {} byte limit", self.max_bytes))
+        DshError::Protocol(format!(
+            "SSE event exceeds the {} byte limit",
+            self.max_bytes
+        ))
     }
 
     fn process_line(&mut self, line: &[u8]) -> Result<Option<SseEvent>> {
@@ -224,7 +265,11 @@ impl SseParser {
                 if self.data.ends_with('\n') {
                     self.data.pop();
                 }
-                Some(SseEvent { event: std::mem::replace(&mut self.event, "message".to_string()), data: std::mem::take(&mut self.data), id: self.id.clone() })
+                Some(SseEvent {
+                    event: std::mem::replace(&mut self.event, "message".to_string()),
+                    data: std::mem::take(&mut self.data),
+                    id: self.id.clone(),
+                })
             };
             self.event = "message".to_string();
             self.data.clear();
@@ -246,11 +291,7 @@ impl SseParser {
                 self.data.push_str(value);
                 self.data.push('\n');
             }
-            "id" => {
-                if !value.contains('\0') {
-                    self.id = Some(value.to_string());
-                }
-            }
+            "id" if !value.contains('\0') => self.id = Some(value.to_string()),
             _ => {}
         }
         Ok(None)
@@ -269,24 +310,57 @@ mod tests {
         assert_eq!(raw["method"], "tools/call");
         assert_eq!(raw["params"]["name"], "echo");
         let decoded = parse_message(serde_json::from_value(raw).unwrap()).unwrap();
-        assert_eq!(decoded, RpcMessage::Request { id: json!(7), method: "tools/call".into(), params: Some(json!({"name": "echo"})) });
+        assert_eq!(
+            decoded,
+            RpcMessage::Request {
+                id: json!(7),
+                method: "tools/call".into(),
+                params: Some(json!({"name": "echo"}))
+            }
+        );
     }
 
     #[test]
     fn notification_has_no_id_or_params_when_empty() {
         let raw = notification_message("notifications/initialized", None);
-        assert_eq!(raw, json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
-        assert_eq!(parse_message(raw).unwrap(), RpcMessage::Notification { method: "notifications/initialized".into(), params: None });
+        assert_eq!(
+            raw,
+            json!({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        );
+        assert_eq!(
+            parse_message(raw).unwrap(),
+            RpcMessage::Notification {
+                method: "notifications/initialized".into(),
+                params: None
+            }
+        );
     }
 
     #[test]
     fn decodes_result_error_and_server_request() {
-        let ok = parse_message(json!({"jsonrpc": "2.0", "id": 1, "result": {"tools": []}})).unwrap();
-        assert_eq!(ok, RpcMessage::Response { id: json!(1), result: json!({"tools": []}) });
-        let err = parse_message(json!({"jsonrpc": "2.0", "id": "a", "error": {"code": -32601, "message": "nope"}})).unwrap();
+        let ok =
+            parse_message(json!({"jsonrpc": "2.0", "id": 1, "result": {"tools": []}})).unwrap();
+        assert_eq!(
+            ok,
+            RpcMessage::Response {
+                id: json!(1),
+                result: json!({"tools": []})
+            }
+        );
+        let err = parse_message(
+            json!({"jsonrpc": "2.0", "id": "a", "error": {"code": -32601, "message": "nope"}}),
+        )
+        .unwrap();
         assert!(matches!(err, RpcMessage::Error { error, .. } if error.code == -32601));
         let req = parse_message(json!({"jsonrpc": "2.0", "id": 9, "method": "ping"})).unwrap();
-        assert_eq!(req, RpcMessage::Request { id: json!(9), method: "ping".into(), params: None });
+        assert_eq!(
+            req,
+            RpcMessage::Request {
+                id: json!(9),
+                method: "ping".into(),
+                params: None
+            }
+        );
     }
 
     #[test]
@@ -304,7 +378,11 @@ mod tests {
 
     #[test]
     fn rpc_error_maps_to_mcp_error_with_code_and_message() {
-        let err = RpcError { code: -32602, message: "bad tool".into(), data: Some(json!({"field": "name"})) };
+        let err = RpcError {
+            code: -32602,
+            message: "bad tool".into(),
+            data: Some(json!({"field": "name"})),
+        };
         let mapped = err.to_dsh_error();
         assert_eq!(mapped.code(), "mcp/error");
         let text = mapped.to_string();
@@ -312,13 +390,19 @@ mod tests {
         assert!(text.contains("-32602"), "{text}");
         assert!(text.contains("bad tool"), "{text}");
         assert!(text.contains("field"), "{text}");
-        assert!(RpcError::new(-32000, "boom").to_dsh_error().to_string().contains("server error (-32000): boom"));
+        assert!(RpcError::new(-32000, "boom")
+            .to_dsh_error()
+            .to_string()
+            .contains("server error (-32000): boom"));
     }
 
     #[test]
     fn server_ping_is_answered_and_unknown_requests_are_rejected() {
         let id = json!("srv-1");
-        assert_eq!(reply_to_server_request(&id, "ping", None), json!({"jsonrpc": "2.0", "id": "srv-1", "result": {}}));
+        assert_eq!(
+            reply_to_server_request(&id, "ping", None),
+            json!({"jsonrpc": "2.0", "id": "srv-1", "result": {}})
+        );
         let unknown = reply_to_server_request(&id, "roots/list", None);
         assert_eq!(unknown["error"]["code"], -32601);
     }
@@ -326,10 +410,28 @@ mod tests {
     #[test]
     fn sse_parses_named_events_and_multiline_data() {
         let mut parser = SseParser::new();
-        let events = parser.push(b"event: endpoint\ndata: /messages?sessionId=abc\n\n").unwrap();
-        assert_eq!(events, vec![SseEvent { event: "endpoint".into(), data: "/messages?sessionId=abc".into(), id: None }]);
-        let events = parser.push(b": keep-alive\n\ndata: line1\ndata: line2\n\n").unwrap();
-        assert_eq!(events, vec![SseEvent { event: "message".into(), data: "line1\nline2".into(), id: None }]);
+        let events = parser
+            .push(b"event: endpoint\ndata: /messages?sessionId=abc\n\n")
+            .unwrap();
+        assert_eq!(
+            events,
+            vec![SseEvent {
+                event: "endpoint".into(),
+                data: "/messages?sessionId=abc".into(),
+                id: None
+            }]
+        );
+        let events = parser
+            .push(b": keep-alive\n\ndata: line1\ndata: line2\n\n")
+            .unwrap();
+        assert_eq!(
+            events,
+            vec![SseEvent {
+                event: "message".into(),
+                data: "line1\nline2".into(),
+                id: None
+            }]
+        );
     }
 
     #[test]
@@ -338,12 +440,22 @@ mod tests {
         assert!(parser.push(b"data: hel").unwrap().is_empty());
         let events = parser.push(b"lo\r").unwrap();
         assert!(events.is_empty());
-        let events = parser.push(b"\ndata: second\r\n\r\ndata: third\n\n").unwrap();
+        let events = parser
+            .push(b"\ndata: second\r\n\r\ndata: third\n\n")
+            .unwrap();
         assert_eq!(
             events,
             vec![
-                SseEvent { event: "message".into(), data: "hello\nsecond".into(), id: None },
-                SseEvent { event: "message".into(), data: "third".into(), id: None },
+                SseEvent {
+                    event: "message".into(),
+                    data: "hello\nsecond".into(),
+                    id: None
+                },
+                SseEvent {
+                    event: "message".into(),
+                    data: "third".into(),
+                    id: None
+                },
             ]
         );
     }
@@ -363,8 +475,13 @@ mod tests {
         let err = parser.push(b"data: 01234567890123456789").unwrap_err();
         assert!(err.to_string().contains("exceeds"), "{err}");
         let mut parser = SseParser::with_limit(16);
-        assert!(parser.push(b"data: 1\n\ndata: 2\n\n").is_ok(), "multiple small events fit one chunk");
+        assert!(
+            parser.push(b"data: 1\n\ndata: 2\n\n").is_ok(),
+            "multiple small events fit one chunk"
+        );
         let mut parser = SseParser::with_limit(16);
-        assert!(parser.push(b"data: 0123456789\ndata: 0123456789\n\n").is_err());
+        assert!(parser
+            .push(b"data: 0123456789\ndata: 0123456789\n\n")
+            .is_err());
     }
 }

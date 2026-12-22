@@ -19,8 +19,8 @@ use tokio::task::JoinHandle;
 use url::Url;
 
 use crate::jsonrpc::{
-    cancelled_notification, id_as_u64, notification_message, parse_messages, reply_to_server_request,
-    request_message, RpcMessage, SseEvent, SseParser,
+    cancelled_notification, id_as_u64, notification_message, parse_messages,
+    reply_to_server_request, request_message, RpcMessage, SseEvent, SseParser,
 };
 use crate::{McpTransportConfig, MAX_MESSAGE_BYTES};
 
@@ -30,7 +30,9 @@ const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
 type PendingMap = Arc<StdMutex<HashMap<u64, oneshot::Sender<Result<Value>>>>>;
 
 fn lock<T>(mutex: &StdMutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 fn fail_pending(pending: &PendingMap, message: &str) {
@@ -52,7 +54,10 @@ fn deliver_response(pending: &PendingMap, id: &Value, outcome: Result<Value>) ->
             true
         }
         None => {
-            tracing::debug!(request_id = id, "ignoring MCP response for an unknown or cancelled request");
+            tracing::debug!(
+                request_id = id,
+                "ignoring MCP response for an unknown or cancelled request"
+            );
             false
         }
     }
@@ -80,7 +85,10 @@ struct CancelGuard {
 
 impl CancelGuard {
     fn new(pending: Option<(PendingMap, u64)>, on_cancel: impl FnOnce() + Send + 'static) -> Self {
-        Self { pending, on_cancel: Some(Box::new(on_cancel)) }
+        Self {
+            pending,
+            on_cancel: Some(Box::new(on_cancel)),
+        }
     }
 
     fn disarm(&mut self) {
@@ -101,7 +109,10 @@ impl Drop for CancelGuard {
 }
 
 /// Read one newline-delimited message, refusing lines longer than `max` bytes.
-async fn read_bounded_line<R: tokio::io::AsyncBufRead + Unpin>(reader: &mut R, max: usize) -> std::io::Result<Option<Vec<u8>>> {
+async fn read_bounded_line<R: tokio::io::AsyncBufRead + Unpin>(
+    reader: &mut R,
+    max: usize,
+) -> std::io::Result<Option<Vec<u8>>> {
     let mut out = Vec::new();
     loop {
         let available = reader.fill_buf().await?;
@@ -129,11 +140,17 @@ async fn read_bounded_line<R: tokio::io::AsyncBufRead + Unpin>(reader: &mut R, m
 }
 
 fn oversized(max: usize) -> std::io::Error {
-    std::io::Error::new(std::io::ErrorKind::InvalidData, format!("MCP message exceeds {max} bytes"))
+    std::io::Error::new(
+        std::io::ErrorKind::InvalidData,
+        format!("MCP message exceeds {max} bytes"),
+    )
 }
 
 fn timeout_error(method: &str, timeout: Duration) -> DshError {
-    DshError::Mcp(format!("MCP request '{method}' timed out after {} ms", timeout.as_millis()))
+    DshError::Mcp(format!(
+        "MCP request '{method}' timed out after {} ms",
+        timeout.as_millis()
+    ))
 }
 
 // ---------------------------------------------------------------------------
@@ -148,13 +165,23 @@ impl StdioWriter {
     async fn send(&self, message: &Value) -> Result<()> {
         let mut encoded = serde_json::to_vec(message)?;
         if encoded.len() > MAX_MESSAGE_BYTES {
-            return Err(DshError::Protocol(format!("MCP message exceeds {MAX_MESSAGE_BYTES} bytes")));
+            return Err(DshError::Protocol(format!(
+                "MCP message exceeds {MAX_MESSAGE_BYTES} bytes"
+            )));
         }
         encoded.push(b'\n');
         let mut guard = self.stdin.lock().await;
-        let stdin = guard.as_mut().ok_or_else(|| DshError::Mcp("MCP stdio stdin is closed".to_string()))?;
-        stdin.write_all(&encoded).await.map_err(|e| DshError::Mcp(format!("failed to write to MCP server: {e}")))?;
-        stdin.flush().await.map_err(|e| DshError::Mcp(format!("failed to flush MCP server stdin: {e}")))?;
+        let stdin = guard
+            .as_mut()
+            .ok_or_else(|| DshError::Mcp("MCP stdio stdin is closed".to_string()))?;
+        stdin
+            .write_all(&encoded)
+            .await
+            .map_err(|e| DshError::Mcp(format!("failed to write to MCP server: {e}")))?;
+        stdin
+            .flush()
+            .await
+            .map_err(|e| DshError::Mcp(format!("failed to flush MCP server stdin: {e}")))?;
         Ok(())
     }
 
@@ -197,17 +224,35 @@ impl StdioTransport {
         for (key, value) in env {
             cmd.env(key, value);
         }
-        let mut child = cmd
-            .spawn()
-            .map_err(|e| DshError::Mcp(format!("failed to spawn MCP server '{name}' ({command}): {e}")))?;
-        let stdin = child.stdin.take().ok_or_else(|| DshError::Mcp("MCP server stdin was not piped".to_string()))?;
-        let stdout = child.stdout.take().ok_or_else(|| DshError::Mcp("MCP server stdout was not piped".to_string()))?;
-        let stderr = child.stderr.take().ok_or_else(|| DshError::Mcp("MCP server stderr was not piped".to_string()))?;
+        let mut child = cmd.spawn().map_err(|e| {
+            DshError::Mcp(format!(
+                "failed to spawn MCP server '{name}' ({command}): {e}"
+            ))
+        })?;
+        let stdin = child
+            .stdin
+            .take()
+            .ok_or_else(|| DshError::Mcp("MCP server stdin was not piped".to_string()))?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| DshError::Mcp("MCP server stdout was not piped".to_string()))?;
+        let stderr = child
+            .stderr
+            .take()
+            .ok_or_else(|| DshError::Mcp("MCP server stderr was not piped".to_string()))?;
 
-        let writer = Arc::new(StdioWriter { stdin: AsyncMutex::new(Some(stdin)) });
+        let writer = Arc::new(StdioWriter {
+            stdin: AsyncMutex::new(Some(stdin)),
+        });
         let pending: PendingMap = Arc::new(StdMutex::new(HashMap::new()));
         let server_name = name.to_string();
-        let reader_task = tokio::spawn(stdio_reader(stdout, writer.clone(), pending.clone(), server_name.clone()));
+        let reader_task = tokio::spawn(stdio_reader(
+            stdout,
+            writer.clone(),
+            pending.clone(),
+            server_name.clone(),
+        ));
         let stderr_name = name.to_string();
         let stderr_task = tokio::spawn(async move { drain_stderr(stderr, stderr_name).await });
 
@@ -223,7 +268,12 @@ impl StdioTransport {
         })
     }
 
-    async fn request(&self, method: &str, params: Option<Value>, timeout: Duration) -> Result<Value> {
+    async fn request(
+        &self,
+        method: &str,
+        params: Option<Value>,
+        timeout: Duration,
+    ) -> Result<Value> {
         if self.closed.load(Ordering::SeqCst) {
             return Err(DshError::Mcp("MCP client is shut down".to_string()));
         }
@@ -234,7 +284,9 @@ impl StdioTransport {
         let writer = self.writer.clone();
         let mut guard = CancelGuard::new(Some((self.pending.clone(), id)), move || {
             spawn_cancel(async move {
-                let _ = writer.send(&cancelled_notification(id, "client cancelled or timed out")).await;
+                let _ = writer
+                    .send(&cancelled_notification(id, "client cancelled or timed out"))
+                    .await;
             });
         });
         if let Err(error) = self.writer.send(&message).await {
@@ -249,7 +301,9 @@ impl StdioTransport {
             }
             Ok(Err(_)) => {
                 guard.disarm();
-                Err(DshError::Mcp(format!("MCP connection closed before responding to '{method}'")))
+                Err(DshError::Mcp(format!(
+                    "MCP connection closed before responding to '{method}'"
+                )))
             }
             Err(_) => Err(timeout_error(method, timeout)),
         }
@@ -259,7 +313,9 @@ impl StdioTransport {
         if self.closed.load(Ordering::SeqCst) {
             return Err(DshError::Mcp("MCP client is shut down".to_string()));
         }
-        self.writer.send(&notification_message(method, params)).await
+        self.writer
+            .send(&notification_message(method, params))
+            .await
     }
 
     async fn shutdown(&self) -> Result<()> {
@@ -269,7 +325,10 @@ impl StdioTransport {
         self.writer.close().await;
         let child = lock(&self.child).take();
         if let Some(mut child) = child {
-            if tokio::time::timeout(SHUTDOWN_GRACE, child.wait()).await.is_err() {
+            if tokio::time::timeout(SHUTDOWN_GRACE, child.wait())
+                .await
+                .is_err()
+            {
                 let _ = child.kill().await;
                 let _ = child.wait().await;
             }
@@ -280,7 +339,10 @@ impl StdioTransport {
         if let Some(task) = lock(&self.stderr_task).take() {
             task.abort();
         }
-        fail_pending(&self.pending, &format!("MCP server '{}' was shut down", self.name));
+        fail_pending(
+            &self.pending,
+            &format!("MCP server '{}' was shut down", self.name),
+        );
         Ok(())
     }
 }
@@ -327,7 +389,12 @@ async fn drain_stderr(mut stderr: tokio::process::ChildStderr, server: String) {
     }
 }
 
-async fn stdio_reader(stdout: ChildStdout, writer: Arc<StdioWriter>, pending: PendingMap, server: String) {
+async fn stdio_reader(
+    stdout: ChildStdout,
+    writer: Arc<StdioWriter>,
+    pending: PendingMap,
+    server: String,
+) {
     let mut reader = BufReader::new(stdout);
     let failure;
     loop {
@@ -396,30 +463,41 @@ struct HttpCore {
 
 impl HttpCore {
     fn new(raw_url: &str, headers: &BTreeMap<String, String>) -> Result<Self> {
-        let url = Url::parse(raw_url).map_err(|e| DshError::Config(format!("invalid MCP URL '{raw_url}': {e}")))?;
+        let url = Url::parse(raw_url)
+            .map_err(|e| DshError::Config(format!("invalid MCP URL '{raw_url}': {e}")))?;
         if !matches!(url.scheme(), "http" | "https") {
-            return Err(DshError::Config(format!("MCP URL must use http or https: {url}")));
+            return Err(DshError::Config(format!(
+                "MCP URL must use http or https: {url}"
+            )));
         }
         let mut parsed_headers = HeaderMap::new();
         for (name, value) in headers {
             let name = HeaderName::from_bytes(name.as_bytes())
                 .map_err(|e| DshError::Config(format!("invalid MCP header name '{name}': {e}")))?;
-            let value = HeaderValue::from_str(value)
-                .map_err(|e| DshError::Config(format!("invalid MCP header value for '{name}': {e}")))?;
+            let value = HeaderValue::from_str(value).map_err(|e| {
+                DshError::Config(format!("invalid MCP header value for '{name}': {e}"))
+            })?;
             parsed_headers.insert(name, value);
         }
         let client = reqwest::Client::builder()
             .user_agent(concat!("dsh-mcp/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|e| DshError::Mcp(format!("failed to build HTTP client: {e}")))?;
-        Ok(Self { client, url, headers: parsed_headers })
+        Ok(Self {
+            client,
+            url,
+            headers: parsed_headers,
+        })
     }
 
     /// Default headers first, then configured headers (configured ones win).
     fn headers_with(&self, defaults: &[(&'static str, &'static str)]) -> HeaderMap {
         let mut headers = HeaderMap::new();
         for (name, value) in defaults {
-            headers.insert(HeaderName::from_static(name), HeaderValue::from_static(value));
+            headers.insert(
+                HeaderName::from_static(name),
+                HeaderValue::from_static(value),
+            );
         }
         for (name, value) in &self.headers {
             headers.insert(name.clone(), value.clone());
@@ -437,15 +515,20 @@ impl HttpCore {
 async fn read_body_bounded(response: reqwest::Response, max: usize) -> Result<Vec<u8>> {
     if let Some(length) = response.content_length() {
         if length > max as u64 {
-            return Err(DshError::Protocol(format!("MCP message exceeds {max} bytes")));
+            return Err(DshError::Protocol(format!(
+                "MCP message exceeds {max} bytes"
+            )));
         }
     }
     let mut out = Vec::new();
     let mut stream = response.bytes_stream();
     while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|e| DshError::Mcp(format!("failed to read MCP HTTP response body: {e}")))?;
+        let chunk = chunk
+            .map_err(|e| DshError::Mcp(format!("failed to read MCP HTTP response body: {e}")))?;
         if out.len() + chunk.len() > max {
-            return Err(DshError::Protocol(format!("MCP message exceeds {max} bytes")));
+            return Err(DshError::Protocol(format!(
+                "MCP message exceeds {max} bytes"
+            )));
         }
         out.extend_from_slice(&chunk);
     }
@@ -454,7 +537,11 @@ async fn read_body_bounded(response: reqwest::Response, max: usize) -> Result<Ve
 
 async fn error_body(response: reqwest::Response) -> String {
     let bytes = read_body_bounded(response, 4096).await.unwrap_or_default();
-    String::from_utf8_lossy(&bytes).trim().chars().take(512).collect()
+    String::from_utf8_lossy(&bytes)
+        .trim()
+        .chars()
+        .take(512)
+        .collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -485,7 +572,10 @@ impl HttpTransport {
     }
 
     async fn post_message(&self, message: &Value) -> Result<reqwest::Response> {
-        let mut headers = self.core.headers_with(&[("accept", "application/json, text/event-stream"), ("content-type", "application/json")]);
+        let mut headers = self.core.headers_with(&[
+            ("accept", "application/json, text/event-stream"),
+            ("content-type", "application/json"),
+        ]);
         let session = lock(&self.session_id).clone();
         let version = lock(&self.protocol_version).clone();
         if let Some(session) = session.as_deref() {
@@ -503,18 +593,29 @@ impl HttpTransport {
             .send()
             .await
             .map_err(|e| DshError::Mcp(format!("MCP HTTP request failed: {e}")))?;
-        if let Some(session) = response.headers().get("mcp-session-id").and_then(|value| value.to_str().ok()) {
+        if let Some(session) = response
+            .headers()
+            .get("mcp-session-id")
+            .and_then(|value| value.to_str().ok())
+        {
             *lock(&self.session_id) = Some(session.to_string());
         }
         Ok(response)
     }
 
-    async fn answer_server_request(&self, id: &Value, method: &str, params: Option<&Value>) -> Result<()> {
+    async fn answer_server_request(
+        &self,
+        id: &Value,
+        method: &str,
+        params: Option<&Value>,
+    ) -> Result<()> {
         let reply = reply_to_server_request(id, method, params);
         let response = self.post_message(&reply).await?;
         if !response.status().is_success() {
             let status = response.status();
-            return Err(DshError::Mcp(format!("MCP server rejected a reply to '{method}': HTTP {status}")));
+            return Err(DshError::Mcp(format!(
+                "MCP server rejected a reply to '{method}': HTTP {status}"
+            )));
         }
         Ok(())
     }
@@ -524,7 +625,9 @@ impl HttpTransport {
         let status = response.status();
         if !status.is_success() {
             let body = error_body(response).await;
-            return Err(DshError::Mcp(format!("MCP HTTP server returned {status}: {body}")));
+            return Err(DshError::Mcp(format!(
+                "MCP HTTP server returned {status}: {body}"
+            )));
         }
         let is_sse = response
             .headers()
@@ -536,53 +639,90 @@ impl HttpTransport {
             let mut parser = SseParser::new();
             let mut stream = response.bytes_stream();
             while let Some(chunk) = stream.next().await {
-                let chunk = chunk.map_err(|e| DshError::Mcp(format!("MCP SSE response read failed: {e}")))?;
+                let chunk = chunk
+                    .map_err(|e| DshError::Mcp(format!("MCP SSE response read failed: {e}")))?;
                 for event in parser.push(&chunk)? {
                     if event.event != "message" || event.data.trim().is_empty() {
                         continue;
                     }
-                    let value: Value = serde_json::from_str(&event.data)
-                        .map_err(|e| DshError::Protocol(format!("MCP SSE event data is not JSON: {e}")))?;
+                    let value: Value = serde_json::from_str(&event.data).map_err(|e| {
+                        DshError::Protocol(format!("MCP SSE event data is not JSON: {e}"))
+                    })?;
                     for incoming in parse_messages(value)? {
                         match incoming {
-                            RpcMessage::Response { id: rid, result } if id_as_u64(&rid) == Some(id) => return Ok(result),
+                            RpcMessage::Response { id: rid, result }
+                                if id_as_u64(&rid) == Some(id) =>
+                            {
+                                return Ok(result)
+                            }
                             RpcMessage::Error { id: rid, error } if id_as_u64(&rid) == Some(id) => {
                                 return Err(error.to_dsh_error());
                             }
-                            RpcMessage::Request { id: rid, method, params } => {
-                                self.answer_server_request(&rid, &method, params.as_ref()).await?;
+                            RpcMessage::Request {
+                                id: rid,
+                                method,
+                                params,
+                            } => {
+                                self.answer_server_request(&rid, &method, params.as_ref())
+                                    .await?;
                             }
                             RpcMessage::Notification { method, params } => {
                                 handle_notification("http", &method, params.as_ref());
                             }
-                            other => tracing::debug!("ignoring MCP message while waiting for response {id}: {other:?}"),
+                            other => tracing::debug!(
+                                "ignoring MCP message while waiting for response {id}: {other:?}"
+                            ),
                         }
                     }
                 }
             }
-            return Err(DshError::Mcp(format!("MCP SSE stream ended without a response for request {id}")));
+            return Err(DshError::Mcp(format!(
+                "MCP SSE stream ended without a response for request {id}"
+            )));
         }
         let body = read_body_bounded(response, MAX_MESSAGE_BYTES).await?;
         if body.is_empty() {
-            return Err(DshError::Mcp(format!("MCP HTTP server returned an empty response for request {id}")));
+            return Err(DshError::Mcp(format!(
+                "MCP HTTP server returned an empty response for request {id}"
+            )));
         }
         let value: Value = serde_json::from_slice(&body)
             .map_err(|e| DshError::Protocol(format!("MCP HTTP response is not JSON: {e}")))?;
         for incoming in parse_messages(value)? {
             match incoming {
-                RpcMessage::Response { id: rid, result } if id_as_u64(&rid) == Some(id) => return Ok(result),
-                RpcMessage::Error { id: rid, error } if id_as_u64(&rid) == Some(id) => return Err(error.to_dsh_error()),
-                RpcMessage::Request { id: rid, method, params } => {
-                    self.answer_server_request(&rid, &method, params.as_ref()).await?;
+                RpcMessage::Response { id: rid, result } if id_as_u64(&rid) == Some(id) => {
+                    return Ok(result)
                 }
-                RpcMessage::Notification { method, params } => handle_notification("http", &method, params.as_ref()),
-                other => tracing::debug!("ignoring MCP message while waiting for response {id}: {other:?}"),
+                RpcMessage::Error { id: rid, error } if id_as_u64(&rid) == Some(id) => {
+                    return Err(error.to_dsh_error())
+                }
+                RpcMessage::Request {
+                    id: rid,
+                    method,
+                    params,
+                } => {
+                    self.answer_server_request(&rid, &method, params.as_ref())
+                        .await?;
+                }
+                RpcMessage::Notification { method, params } => {
+                    handle_notification("http", &method, params.as_ref())
+                }
+                other => tracing::debug!(
+                    "ignoring MCP message while waiting for response {id}: {other:?}"
+                ),
             }
         }
-        Err(DshError::Protocol(format!("MCP HTTP response did not contain a response for request {id}")))
+        Err(DshError::Protocol(format!(
+            "MCP HTTP response did not contain a response for request {id}"
+        )))
     }
 
-    async fn request(&self, method: &str, params: Option<Value>, timeout: Duration) -> Result<Value> {
+    async fn request(
+        &self,
+        method: &str,
+        params: Option<Value>,
+        timeout: Duration,
+    ) -> Result<Value> {
         if self.closed.load(Ordering::SeqCst) {
             return Err(DshError::Mcp("MCP client is shut down".to_string()));
         }
@@ -592,7 +732,9 @@ impl HttpTransport {
         let session = lock(&self.session_id).clone();
         let version = lock(&self.protocol_version).clone();
         let mut guard = CancelGuard::new(None, move || {
-            spawn_cancel(async move { let _ = post_cancelled(&core, session.as_deref(), version.as_deref(), id).await; });
+            spawn_cancel(async move {
+                let _ = post_cancelled(&core, session.as_deref(), version.as_deref(), id).await;
+            });
         });
         match tokio::time::timeout(timeout, self.roundtrip(id, &message)).await {
             Ok(outcome) => {
@@ -613,7 +755,9 @@ impl HttpTransport {
             let status = response.status();
             if !status.is_success() {
                 let body = error_body(response).await;
-                return Err(DshError::Mcp(format!("MCP HTTP server returned {status}: {body}")));
+                return Err(DshError::Mcp(format!(
+                    "MCP HTTP server returned {status}: {body}"
+                )));
             }
             Ok(())
         };
@@ -636,10 +780,17 @@ impl HttpTransport {
         if let Some(version) = lock(&self.protocol_version).clone() {
             HttpCore::set_header(&mut headers, "mcp-protocol-version", &version);
         }
-        let request = self.core.client.delete(self.core.url.clone()).headers(headers).send();
+        let request = self
+            .core
+            .client
+            .delete(self.core.url.clone())
+            .headers(headers)
+            .send();
         match tokio::time::timeout(SHUTDOWN_TIMEOUT, request).await {
             Ok(Ok(response)) if response.status().is_success() => {}
-            Ok(Ok(response)) => tracing::debug!(status = %response.status(), "MCP HTTP session delete was rejected"),
+            Ok(Ok(response)) => {
+                tracing::debug!(status = %response.status(), "MCP HTTP session delete was rejected")
+            }
             Ok(Err(error)) => tracing::debug!(%error, "MCP HTTP session delete failed"),
             Err(_) => tracing::debug!("MCP HTTP session delete timed out"),
         }
@@ -647,8 +798,16 @@ impl HttpTransport {
     }
 }
 
-async fn post_cancelled(core: &HttpCore, session: Option<&str>, version: Option<&str>, id: u64) -> Result<()> {
-    let mut headers = core.headers_with(&[("accept", "application/json, text/event-stream"), ("content-type", "application/json")]);
+async fn post_cancelled(
+    core: &HttpCore,
+    session: Option<&str>,
+    version: Option<&str>,
+    id: u64,
+) -> Result<()> {
+    let mut headers = core.headers_with(&[
+        ("accept", "application/json, text/event-stream"),
+        ("content-type", "application/json"),
+    ]);
     if let Some(session) = session {
         HttpCore::set_header(&mut headers, "mcp-session-id", session);
     }
@@ -659,12 +818,18 @@ async fn post_cancelled(core: &HttpCore, session: Option<&str>, version: Option<
         .client
         .post(core.url.clone())
         .headers(headers)
-        .body(serde_json::to_vec(&cancelled_notification(id, "request cancelled or timed out"))?)
+        .body(serde_json::to_vec(&cancelled_notification(
+            id,
+            "request cancelled or timed out",
+        ))?)
         .send()
         .await
         .map_err(|e| DshError::Mcp(format!("MCP cancellation notification failed: {e}")))?;
     if !response.status().is_success() {
-        return Err(DshError::Mcp(format!("MCP cancellation notification returned HTTP {}", response.status())));
+        return Err(DshError::Mcp(format!(
+            "MCP cancellation notification returned HTTP {}",
+            response.status()
+        )));
     }
     Ok(())
 }
@@ -676,7 +841,9 @@ async fn post_cancelled(core: &HttpCore, session: Option<&str>, version: Option<
 fn resolve_sse_endpoint(base: &Url, endpoint: &str) -> Result<Url> {
     let endpoint = endpoint.trim();
     if endpoint.is_empty() {
-        return Err(DshError::Mcp("MCP SSE endpoint event has empty data".to_string()));
+        return Err(DshError::Mcp(
+            "MCP SSE endpoint event has empty data".to_string(),
+        ));
     }
     let url = base
         .join(endpoint)
@@ -685,7 +852,9 @@ fn resolve_sse_endpoint(base: &Url, endpoint: &str) -> Result<Url> {
         && url.host_str() == base.host_str()
         && url.port_or_known_default() == base.port_or_known_default();
     if !same_origin {
-        return Err(DshError::Mcp(format!("MCP SSE endpoint {url} is not same-origin with {base}")));
+        return Err(DshError::Mcp(format!(
+            "MCP SSE endpoint {url} is not same-origin with {base}"
+        )));
     }
     Ok(url)
 }
@@ -712,18 +881,40 @@ impl SseTransport {
     }
 
     async fn open(&self, timeout: Duration) -> Result<()> {
-        let headers = self.core.headers_with(&[("accept", "text/event-stream"), ("cache-control", "no-cache")]);
-        let response = match tokio::time::timeout(timeout, self.core.client.get(self.core.url.clone()).headers(headers).send()).await {
+        let headers = self.core.headers_with(&[
+            ("accept", "text/event-stream"),
+            ("cache-control", "no-cache"),
+        ]);
+        let response = match tokio::time::timeout(
+            timeout,
+            self.core
+                .client
+                .get(self.core.url.clone())
+                .headers(headers)
+                .send(),
+        )
+        .await
+        {
             Ok(Ok(response)) => response,
-            Ok(Err(error)) => return Err(DshError::Mcp(format!("MCP SSE connection failed: {error}"))),
-            Err(_) => return Err(DshError::Mcp(format!("MCP SSE connection timed out after {} ms", timeout.as_millis()))),
+            Ok(Err(error)) => {
+                return Err(DshError::Mcp(format!("MCP SSE connection failed: {error}")))
+            }
+            Err(_) => {
+                return Err(DshError::Mcp(format!(
+                    "MCP SSE connection timed out after {} ms",
+                    timeout.as_millis()
+                )))
+            }
         };
         let status = response.status();
         if !status.is_success() {
             let body = error_body(response).await;
-            return Err(DshError::Mcp(format!("MCP SSE server returned {status}: {body}")));
+            return Err(DshError::Mcp(format!(
+                "MCP SSE server returned {status}: {body}"
+            )));
         }
-        let (endpoint_sender, endpoint_receiver) = oneshot::channel::<std::result::Result<Url, String>>();
+        let (endpoint_sender, endpoint_receiver) =
+            oneshot::channel::<std::result::Result<Url, String>>();
         let task = tokio::spawn(sse_reader(
             response,
             self.core.clone(),
@@ -734,9 +925,16 @@ impl SseTransport {
         *lock(&self.reader_task) = Some(task);
         let outcome = match tokio::time::timeout(timeout, endpoint_receiver).await {
             Ok(Ok(Ok(_url))) => Ok(()),
-            Ok(Ok(Err(message))) => Err(DshError::Mcp(format!("MCP SSE endpoint error: {message}"))),
-            Ok(Err(_)) => Err(DshError::Mcp("MCP SSE stream ended before announcing an endpoint".to_string())),
-            Err(_) => Err(DshError::Mcp(format!("MCP SSE server did not send an endpoint event within {} ms", timeout.as_millis()))),
+            Ok(Ok(Err(message))) => {
+                Err(DshError::Mcp(format!("MCP SSE endpoint error: {message}")))
+            }
+            Ok(Err(_)) => Err(DshError::Mcp(
+                "MCP SSE stream ended before announcing an endpoint".to_string(),
+            )),
+            Err(_) => Err(DshError::Mcp(format!(
+                "MCP SSE server did not send an endpoint event within {} ms",
+                timeout.as_millis()
+            ))),
         };
         if outcome.is_err() {
             if let Some(task) = lock(&self.reader_task).take() {
@@ -751,9 +949,10 @@ impl SseTransport {
         let endpoint = lock(&self.endpoint)
             .clone()
             .ok_or_else(|| DshError::Mcp("MCP SSE endpoint is not established".to_string()))?;
-        let headers = self
-            .core
-            .headers_with(&[("accept", "application/json, text/event-stream"), ("content-type", "application/json")]);
+        let headers = self.core.headers_with(&[
+            ("accept", "application/json, text/event-stream"),
+            ("content-type", "application/json"),
+        ]);
         let response = self
             .core
             .client
@@ -766,7 +965,9 @@ impl SseTransport {
         let status = response.status();
         if !status.is_success() {
             let body = error_body(response).await;
-            return Err(DshError::Mcp(format!("MCP SSE POST returned {status}: {body}")));
+            return Err(DshError::Mcp(format!(
+                "MCP SSE POST returned {status}: {body}"
+            )));
         }
         let body = read_body_bounded(response, MAX_MESSAGE_BYTES).await?;
         Ok(if body.is_empty() { None } else { Some(body) })
@@ -790,13 +991,20 @@ impl SseTransport {
                         post_sse_reply(&self.core, endpoint, &reply).await?;
                     }
                 }
-                RpcMessage::Notification { method, params } => handle_notification("sse", &method, params.as_ref()),
+                RpcMessage::Notification { method, params } => {
+                    handle_notification("sse", &method, params.as_ref())
+                }
             }
         }
         Ok(())
     }
 
-    async fn request(&self, method: &str, params: Option<Value>, timeout: Duration) -> Result<Value> {
+    async fn request(
+        &self,
+        method: &str,
+        params: Option<Value>,
+        timeout: Duration,
+    ) -> Result<Value> {
         if self.closed.load(Ordering::SeqCst) {
             return Err(DshError::Mcp("MCP client is shut down".to_string()));
         }
@@ -810,7 +1018,12 @@ impl SseTransport {
             spawn_cancel(async move {
                 let endpoint = lock(&endpoint_slot).clone();
                 if let Some(endpoint) = endpoint {
-                    let _ = post_sse_reply(&core, &endpoint, &cancelled_notification(id, "client cancelled or timed out")).await;
+                    let _ = post_sse_reply(
+                        &core,
+                        &endpoint,
+                        &cancelled_notification(id, "client cancelled or timed out"),
+                    )
+                    .await;
                 }
             });
         });
@@ -836,7 +1049,9 @@ impl SseTransport {
             }
             Ok(Err(_)) => {
                 guard.disarm();
-                Err(DshError::Mcp(format!("MCP SSE stream closed before responding to '{method}'")))
+                Err(DshError::Mcp(format!(
+                    "MCP SSE stream closed before responding to '{method}'"
+                )))
             }
             Err(_) => Err(timeout_error(method, timeout)),
         }
@@ -874,7 +1089,10 @@ impl Drop for SseTransport {
 }
 
 async fn post_sse_reply(core: &HttpCore, endpoint: &Url, message: &Value) -> Result<()> {
-    let headers = core.headers_with(&[("accept", "application/json, text/event-stream"), ("content-type", "application/json")]);
+    let headers = core.headers_with(&[
+        ("accept", "application/json, text/event-stream"),
+        ("content-type", "application/json"),
+    ]);
     let response = core
         .client
         .post(endpoint.clone())
@@ -884,7 +1102,10 @@ async fn post_sse_reply(core: &HttpCore, endpoint: &Url, message: &Value) -> Res
         .await
         .map_err(|e| DshError::Mcp(format!("MCP SSE POST failed: {e}")))?;
     if !response.status().is_success() {
-        return Err(DshError::Mcp(format!("MCP SSE POST returned HTTP {}", response.status())));
+        return Err(DshError::Mcp(format!(
+            "MCP SSE POST returned HTTP {}",
+            response.status()
+        )));
     }
     Ok(())
 }
@@ -939,7 +1160,9 @@ async fn sse_reader(
                     }
                 },
                 "message" => {
-                    if let Err(error) = handle_sse_message(&event, &core, &pending, endpoint.as_ref()).await {
+                    if let Err(error) =
+                        handle_sse_message(&event, &core, &pending, endpoint.as_ref()).await
+                    {
                         tracing::warn!(server = %core.url, "ignoring MCP SSE message: {error}");
                     }
                 }
@@ -953,7 +1176,12 @@ async fn sse_reader(
     fail_pending(&pending, &failure);
 }
 
-async fn handle_sse_message(event: &SseEvent, core: &HttpCore, pending: &PendingMap, endpoint: Option<&Url>) -> Result<()> {
+async fn handle_sse_message(
+    event: &SseEvent,
+    core: &HttpCore,
+    pending: &PendingMap,
+    endpoint: Option<&Url>,
+) -> Result<()> {
     if event.data.trim().is_empty() {
         return Ok(());
     }
@@ -975,7 +1203,9 @@ async fn handle_sse_message(event: &SseEvent, core: &HttpCore, pending: &Pending
                     }
                 }
             }
-            RpcMessage::Notification { method, params } => handle_notification(&core.url.to_string(), &method, params.as_ref()),
+            RpcMessage::Notification { method, params } => {
+                handle_notification(core.url.as_str(), &method, params.as_ref())
+            }
         }
     }
     Ok(())
@@ -992,16 +1222,27 @@ pub(crate) enum Transport {
 }
 
 impl Transport {
-    pub(crate) async fn start(name: &str, config: &McpTransportConfig, timeout: Duration) -> Result<Self> {
+    pub(crate) async fn start(
+        name: &str,
+        config: &McpTransportConfig,
+        timeout: Duration,
+    ) -> Result<Self> {
         match config {
-            McpTransportConfig::Stdio { command, args, env, cwd } => Ok(Self::Stdio(StdioTransport::spawn(
+            McpTransportConfig::Stdio {
+                command,
+                args,
+                env,
+                cwd,
+            } => Ok(Self::Stdio(StdioTransport::spawn(
                 name,
                 command,
                 args,
                 env,
                 cwd.as_deref(),
             )?)),
-            McpTransportConfig::Http { url, headers } => Ok(Self::Http(HttpTransport::new(url, headers)?)),
+            McpTransportConfig::Http { url, headers } => {
+                Ok(Self::Http(HttpTransport::new(url, headers)?))
+            }
             McpTransportConfig::Sse { url, headers } => {
                 let sse = SseTransport::new(url, headers)?;
                 sse.open(timeout).await?;
@@ -1010,7 +1251,12 @@ impl Transport {
         }
     }
 
-    pub(crate) async fn request(&self, method: &str, params: Option<Value>, timeout: Duration) -> Result<Value> {
+    pub(crate) async fn request(
+        &self,
+        method: &str,
+        params: Option<Value>,
+        timeout: Duration,
+    ) -> Result<Value> {
         match self {
             Self::Stdio(transport) => transport.request(method, params, timeout).await,
             Self::Http(transport) => transport.request(method, params, timeout).await,
@@ -1018,7 +1264,12 @@ impl Transport {
         }
     }
 
-    pub(crate) async fn notify(&self, method: &str, params: Option<Value>, timeout: Duration) -> Result<()> {
+    pub(crate) async fn notify(
+        &self,
+        method: &str,
+        params: Option<Value>,
+        timeout: Duration,
+    ) -> Result<()> {
         match self {
             Self::Stdio(transport) => transport.notify(method, params).await,
             Self::Http(transport) => transport.notify(method, params, timeout).await,
@@ -1048,9 +1299,18 @@ mod tests {
     #[tokio::test]
     async fn bounded_line_reader_reads_lines_and_rejects_oversized_ones() {
         let mut reader = BufReader::new(&b"one\r\ntwo\nthree"[..]);
-        assert_eq!(read_bounded_line(&mut reader, 8).await.unwrap(), Some(b"one".to_vec()));
-        assert_eq!(read_bounded_line(&mut reader, 8).await.unwrap(), Some(b"two".to_vec()));
-        assert_eq!(read_bounded_line(&mut reader, 8).await.unwrap(), Some(b"three".to_vec()));
+        assert_eq!(
+            read_bounded_line(&mut reader, 8).await.unwrap(),
+            Some(b"one".to_vec())
+        );
+        assert_eq!(
+            read_bounded_line(&mut reader, 8).await.unwrap(),
+            Some(b"two".to_vec())
+        );
+        assert_eq!(
+            read_bounded_line(&mut reader, 8).await.unwrap(),
+            Some(b"three".to_vec())
+        );
         assert_eq!(read_bounded_line(&mut reader, 8).await.unwrap(), None);
 
         let mut reader = BufReader::new(&b"0123456789\n"[..]);
@@ -1062,7 +1322,10 @@ mod tests {
     fn sse_endpoint_resolution_keeps_origin() {
         let base = Url::parse("http://127.0.0.1:9000/sse").unwrap();
         let resolved = resolve_sse_endpoint(&base, "/messages?sessionId=abc").unwrap();
-        assert_eq!(resolved.as_str(), "http://127.0.0.1:9000/messages?sessionId=abc");
+        assert_eq!(
+            resolved.as_str(),
+            "http://127.0.0.1:9000/messages?sessionId=abc"
+        );
         assert!(resolve_sse_endpoint(&base, "http://evil.example/messages").is_err());
         assert!(resolve_sse_endpoint(&base, "  ").is_err());
     }

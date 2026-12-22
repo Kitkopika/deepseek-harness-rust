@@ -112,11 +112,18 @@ impl SettingsStore {
             provider.context_window = n;
         }
         if let Some(p) = settings.get("pricing") {
-            let get = |name: &str, default: f64| p.get(name).and_then(Value::as_f64).unwrap_or(default);
+            let get =
+                |name: &str, default: f64| p.get(name).and_then(Value::as_f64).unwrap_or(default);
             provider.pricing = Pricing {
                 input_per_million: get("inputPerMillion", provider.pricing.input_per_million),
-                cache_read_per_million: get("cacheReadPerMillion", provider.pricing.cache_read_per_million),
-                cache_write_per_million: get("cacheWritePerMillion", provider.pricing.cache_write_per_million),
+                cache_read_per_million: get(
+                    "cacheReadPerMillion",
+                    provider.pricing.cache_read_per_million,
+                ),
+                cache_write_per_million: get(
+                    "cacheWritePerMillion",
+                    provider.pricing.cache_write_per_million,
+                ),
                 output_per_million: get("outputPerMillion", provider.pricing.output_per_million),
             };
         }
@@ -139,26 +146,38 @@ impl SettingsStore {
         // Read the upstream profile patch without modifying it. Unknown fields are ignored.
         let patch_path = self.paths.profile_dir(profile).join("cordis.patch.yml");
         if let Ok(text) = std::fs::read_to_string(&patch_path) {
-            if let Ok(serde_yaml::Value::Sequence(rows)) = serde_yaml::from_str::<serde_yaml::Value>(&text) {
+            if let Ok(serde_yaml::Value::Sequence(rows)) =
+                serde_yaml::from_str::<serde_yaml::Value>(&text)
+            {
                 for row in rows {
-                    let Some(id) = row.get("id").and_then(|v| v.as_str()) else { continue };
-                    let Some(config) = row.get("config") else { continue };
+                    let Some(id) = row.get("id").and_then(|v| v.as_str()) else {
+                        continue;
+                    };
+                    let Some(config) = row.get("config") else {
+                        continue;
+                    };
                     match id {
                         "agent-default-model" => {
                             if let Some(model) = config.get("model").and_then(|v| v.as_str()) {
                                 provider.model = model.to_owned();
                             }
-                            if let Some(effort) = config.get("reasoningEffort").and_then(|v| v.as_str()) {
+                            if let Some(effort) =
+                                config.get("reasoningEffort").and_then(|v| v.as_str())
+                            {
                                 provider.reasoning_effort = effort.to_owned();
                             }
                         }
                         "llm-deepseek-api-key" => {
                             if let Some(base) = config.get("baseURL").and_then(|v| v.as_str()) {
-                                if std::env::var("DEEPSEEK_BASE_URL").map(|v| v.trim().is_empty()).unwrap_or(true) {
+                                if std::env::var("DEEPSEEK_BASE_URL")
+                                    .map(|v| v.trim().is_empty())
+                                    .unwrap_or(true)
+                                {
                                     provider.base_url = base.to_owned();
                                 }
                             }
-                            if let Some(env_name) = config.get("apiKeyEnv").and_then(|v| v.as_str()) {
+                            if let Some(env_name) = config.get("apiKeyEnv").and_then(|v| v.as_str())
+                            {
                                 provider.api_key_env = env_name.to_owned();
                             }
                             if let Some(n) = config.get("maxTokens").and_then(|v| v.as_u64()) {

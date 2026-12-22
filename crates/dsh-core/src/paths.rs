@@ -61,10 +61,12 @@ impl DshPaths {
         self.home.join("logs")
     }
     pub fn default_workspace(&self) -> PathBuf {
-        let docs = std::env::var_os("USERPROFILE")
-            .map(PathBuf::from)
-            .map(|p| p.join("Documents"))
-            .unwrap_or_else(|| self.home.clone());
+        if let Some(path) = std::env::var_os("DSH_DEFAULT_WORKSPACE") {
+            if !path.is_empty() {
+                return PathBuf::from(path);
+            }
+        }
+        let docs = dirs::document_dir().unwrap_or_else(|| self.home.clone());
         docs.join("deepseek-harness").join("default-workspace")
     }
     pub fn ensure_base(&self) -> std::io::Result<()> {
@@ -97,7 +99,9 @@ impl DshPaths {
     }
 
     pub fn session_dir(&self, cwd: &Path, session_id: &str) -> PathBuf {
-        self.sessions().join(Self::project_dir_name(cwd)).join(session_id)
+        self.sessions()
+            .join(Self::project_dir_name(cwd))
+            .join(session_id)
     }
 }
 

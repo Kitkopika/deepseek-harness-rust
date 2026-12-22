@@ -8,7 +8,9 @@ use serde_json::{json, Value};
 use similar::TextDiff;
 use uuid::Uuid;
 
-use crate::util::{arg_str, head_bytes, optional_bool, optional_str, optional_u64, required_non_blank, tool_err};
+use crate::util::{
+    arg_str, head_bytes, optional_bool, optional_str, optional_u64, required_non_blank, tool_err,
+};
 use crate::{Tool, ToolContext};
 
 const BINARY_SNIFF_BYTES: usize = 8192;
@@ -79,7 +81,9 @@ fn canonical_root(root: &Path) -> PathBuf {
     let absolute = if root.is_absolute() {
         root.to_path_buf()
     } else {
-        std::env::current_dir().map(|cwd| cwd.join(root)).unwrap_or_else(|_| root.to_path_buf())
+        std::env::current_dir()
+            .map(|cwd| cwd.join(root))
+            .unwrap_or_else(|_| root.to_path_buf())
     };
     canonicalize_with_missing_tail(&lexical_normalize(&absolute))
         .unwrap_or_else(|_| lexical_normalize(&absolute))
@@ -176,7 +180,10 @@ fn stage_write(path: &Path, content: &[u8]) -> std::io::Result<PathBuf> {
         .unwrap_or_else(|| "file".into());
     let temp = parent.join(format!(".{name}.{}.tmp", Uuid::new_v4().simple()));
     let staged = (|| -> std::io::Result<()> {
-        let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&temp)?;
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp)?;
         file.write_all(content)?;
         file.sync_all()?;
         if let Ok(metadata) = fs::metadata(path) {
@@ -229,7 +236,10 @@ pub(crate) fn commit_changes(changes: &[FileChange]) -> std::result::Result<(), 
                 Ok(temp) => staged.push(temp),
                 Err(error) => {
                     cleanup_staged(&staged);
-                    return Err(format!("cannot stage `{}`: {error}", display_path(&change.path)));
+                    return Err(format!(
+                        "cannot stage `{}`: {error}",
+                        display_path(&change.path)
+                    ));
                 }
             }
         }
@@ -359,11 +369,10 @@ impl Tool for ReadTool {
             if raw.last() == Some(&b'\r') {
                 raw.pop();
             }
-            let text = std::str::from_utf8(&raw).map_err(|_| {
-                tool_err(format!("`{display}` is not valid UTF-8 text"))
-            })?;
+            let text = std::str::from_utf8(&raw)
+                .map_err(|_| tool_err(format!("`{display}` is not valid UTF-8 text")))?;
             total_lines += 1;
-            if total_lines % 256 == 0 {
+            if (total_lines & 255) == 0 {
                 ensure_not_cancelled(ctx)?;
             }
             if !truncated_by_bytes && total_lines >= offset && selected.len() < limit {
@@ -377,10 +386,7 @@ impl Tool for ReadTool {
             }
         }
 
-        if !truncated_by_bytes
-            && offset > total_lines
-            && !(total_lines == 0 && offset == 1)
-        {
+        if !truncated_by_bytes && offset > total_lines && !(total_lines == 0 && offset == 1) {
             return Err(tool_err(format!(
                 "offset {offset} is out of range for `{display}` ({total_lines} lines)"
             )));
@@ -442,16 +448,17 @@ impl Tool for WriteTool {
         let existed = match fs::symlink_metadata(&path) {
             Ok(metadata) => {
                 if metadata.is_dir() {
-                    return Err(tool_err(format!("cannot write `{display}`: it is a directory")));
+                    return Err(tool_err(format!(
+                        "cannot write `{display}`: it is a directory"
+                    )));
                 }
                 true
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
             Err(error) => return Err(DshError::Io(error)),
         };
-        atomic_write(&path, content.as_bytes()).map_err(|error| {
-            tool_err(format!("failed to write `{display}`: {error}"))
-        })?;
+        atomic_write(&path, content.as_bytes())
+            .map_err(|error| tool_err(format!("failed to write `{display}`: {error}")))?;
         Ok(format!(
             "Wrote {} bytes to {display} ({})",
             content.len(),
@@ -499,9 +506,7 @@ impl Tool for EditTool {
         let before = read_text_file(&path, &display)?;
         let occurrences = before.matches(&old_string).count();
         if occurrences == 0 {
-            return Err(tool_err(format!(
-                "`old_string` was not found in {display}"
-            )));
+            return Err(tool_err(format!("`old_string` was not found in {display}")));
         }
         if occurrences > 1 && !replace_all {
             return Err(tool_err(format!(
@@ -513,9 +518,8 @@ impl Tool for EditTool {
         } else {
             before.replacen(&old_string, &new_string, 1)
         };
-        atomic_write(&path, after.as_bytes()).map_err(|error| {
-            tool_err(format!("failed to write `{display}`: {error}"))
-        })?;
+        atomic_write(&path, after.as_bytes())
+            .map_err(|error| tool_err(format!("failed to write `{display}`: {error}")))?;
 
         let diff = TextDiff::from_lines(&before, &after)
             .unified_diff()
@@ -610,9 +614,7 @@ impl Tool for ListDirTool {
             ));
         }
         if truncated_bytes {
-            out.push_str(&format!(
-                "\n(Output truncated at {max_bytes} bytes.)"
-            ));
+            out.push_str(&format!("\n(Output truncated at {max_bytes} bytes.)"));
         }
         Ok(out)
     }

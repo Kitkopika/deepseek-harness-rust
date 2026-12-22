@@ -4,6 +4,19 @@ use serde_json::{json, Value};
 pub type SessionId = String;
 pub type MessageId = String;
 
+#[derive(Debug, Clone, Default)]
+pub struct PromptInput {
+    pub text: String,
+    pub images: Vec<PromptImage>,
+}
+
+#[derive(Debug, Clone)]
+pub struct PromptImage {
+    pub media_type: String,
+    pub data: String,
+    pub name: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Role {
@@ -61,15 +74,34 @@ pub struct ChatMessage {
 
 impl ChatMessage {
     pub fn system(text: impl Into<String>) -> Self {
-        Self { role: Role::System, content: vec![ContentBlock::text(text)], tool_call_id: None, tool_name: None }
+        Self {
+            role: Role::System,
+            content: vec![ContentBlock::text(text)],
+            tool_call_id: None,
+            tool_name: None,
+        }
     }
     pub fn user(text: impl Into<String>) -> Self {
-        Self { role: Role::User, content: vec![ContentBlock::text(text)], tool_call_id: None, tool_name: None }
+        Self {
+            role: Role::User,
+            content: vec![ContentBlock::text(text)],
+            tool_call_id: None,
+            tool_name: None,
+        }
     }
     pub fn assistant(content: Vec<ContentBlock>) -> Self {
-        Self { role: Role::Assistant, content, tool_call_id: None, tool_name: None }
+        Self {
+            role: Role::Assistant,
+            content,
+            tool_call_id: None,
+            tool_name: None,
+        }
     }
-    pub fn tool_result(call_id: impl Into<String>, name: impl Into<String>, text: impl Into<String>) -> Self {
+    pub fn tool_result(
+        call_id: impl Into<String>,
+        name: impl Into<String>,
+        text: impl Into<String>,
+    ) -> Self {
         Self {
             role: Role::Tool,
             content: vec![ContentBlock::text(text)],
@@ -137,7 +169,9 @@ pub struct Usage {
 impl Usage {
     /// Provider-reported input tokens include cache hits and misses.
     pub fn cache_hit_rate(&self) -> Option<f64> {
-        let total = self.input_tokens.max(self.cache_read_input_tokens + self.cache_creation_input_tokens);
+        let total = self
+            .input_tokens
+            .max(self.cache_read_input_tokens + self.cache_creation_input_tokens);
         if total == 0 {
             return None;
         }
@@ -147,8 +181,12 @@ impl Usage {
     pub fn merge(&mut self, other: &Usage) {
         self.input_tokens = self.input_tokens.max(other.input_tokens);
         self.output_tokens = self.output_tokens.max(other.output_tokens);
-        self.cache_read_input_tokens = self.cache_read_input_tokens.max(other.cache_read_input_tokens);
-        self.cache_creation_input_tokens = self.cache_creation_input_tokens.max(other.cache_creation_input_tokens);
+        self.cache_read_input_tokens = self
+            .cache_read_input_tokens
+            .max(other.cache_read_input_tokens);
+        self.cache_creation_input_tokens = self
+            .cache_creation_input_tokens
+            .max(other.cache_creation_input_tokens);
         self.reasoning_tokens = self.reasoning_tokens.max(other.reasoning_tokens);
         self.total_tokens = self.input_tokens + self.output_tokens;
     }
@@ -176,7 +214,9 @@ impl Default for Pricing {
 impl Pricing {
     pub fn cost_usd(&self, usage: &Usage) -> f64 {
         let cache_read = usage.cache_read_input_tokens.min(usage.input_tokens);
-        let cache_write = usage.cache_creation_input_tokens.min(usage.input_tokens.saturating_sub(cache_read));
+        let cache_write = usage
+            .cache_creation_input_tokens
+            .min(usage.input_tokens.saturating_sub(cache_read));
         let fresh = usage.input_tokens.saturating_sub(cache_read + cache_write);
         (fresh as f64 * self.input_per_million
             + cache_read as f64 * self.cache_read_per_million
@@ -233,12 +273,27 @@ pub struct LlmRequest {
 pub enum StreamEvent {
     TextDelta(String),
     ReasoningDelta(String),
-    ToolCallStart { index: usize, id: String, name: String },
-    ToolCallArgsDelta { index: usize, delta: String },
-    ToolCallEnd { index: usize },
+    ReasoningSignature(String),
+    ToolCallStart {
+        index: usize,
+        id: String,
+        name: String,
+    },
+    ToolCallArgsDelta {
+        index: usize,
+        delta: String,
+    },
+    ToolCallEnd {
+        index: usize,
+    },
     Usage(Usage),
-    MessageStop { stop_reason: Option<String> },
-    Error { code: String, message: String },
+    MessageStop {
+        stop_reason: Option<String>,
+    },
+    Error {
+        code: String,
+        message: String,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -284,15 +339,34 @@ mod tests {
     #[test]
     fn cache_rate_uses_provider_counts_and_handles_zero() {
         assert_eq!(Usage::default().cache_hit_rate(), None);
-        let u = Usage { input_tokens: 100, cache_read_input_tokens: 80, cache_creation_input_tokens: 10, ..Default::default() };
+        let u = Usage {
+            input_tokens: 100,
+            cache_read_input_tokens: 80,
+            cache_creation_input_tokens: 10,
+            ..Default::default()
+        };
         assert!((u.cache_hit_rate().unwrap() - 80.0).abs() < 1e-9);
     }
 
     #[test]
     fn cost_separates_cache_read_and_write() {
-        let p = Pricing { input_per_million: 2.0, cache_read_per_million: 0.2, cache_write_per_million: 2.5, output_per_million: 8.0 };
-        let u = Usage { input_tokens: 1_000_000, cache_read_input_tokens: 600_000, cache_creation_input_tokens: 100_000, output_tokens: 100_000, ..Default::default() };
-        let expected = 300_000.0 * 2.0 / 1e6 + 600_000.0 * 0.2 / 1e6 + 100_000.0 * 2.5 / 1e6 + 100_000.0 * 8.0 / 1e6;
+        let p = Pricing {
+            input_per_million: 2.0,
+            cache_read_per_million: 0.2,
+            cache_write_per_million: 2.5,
+            output_per_million: 8.0,
+        };
+        let u = Usage {
+            input_tokens: 1_000_000,
+            cache_read_input_tokens: 600_000,
+            cache_creation_input_tokens: 100_000,
+            output_tokens: 100_000,
+            ..Default::default()
+        };
+        let expected = 300_000.0 * 2.0 / 1e6
+            + 600_000.0 * 0.2 / 1e6
+            + 100_000.0 * 2.5 / 1e6
+            + 100_000.0 * 8.0 / 1e6;
         assert!((p.cost_usd(&u) - expected).abs() < 1e-12);
     }
 }

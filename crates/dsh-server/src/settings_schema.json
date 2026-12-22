@@ -1,0 +1,395 @@
+{
+  "namespaces": [
+    {
+      "ns": "ui-settings-account",
+      "autoGenerate": false,
+      "schema": {
+        "uid": 7430,
+        "refs": {
+          "7404": {
+            "type": "const",
+            "meta": {
+              "default": 1
+            },
+            "value": 1
+          },
+          "7405": {
+            "type": "const",
+            "meta": {
+              "required": true
+            },
+            "value": "welcome"
+          },
+          "7406": {
+            "type": "const",
+            "meta": {
+              "required": true
+            },
+            "value": "credit"
+          },
+          "7407": {
+            "type": "const",
+            "meta": {
+              "required": true
+            },
+            "value": "purpose"
+          },
+          "7408": {
+            "type": "const",
+            "meta": {
+              "required": true
+            },
+            "value": "process"
+          },
+          "7409": {
+            "type": "const",
+            "meta": {
+              "required": true
+            },
+            "value": "done"
+          },
+          "7410": {
+            "type": "union",
+            "meta": {
+              "default": "welcome"
+            },
+            "list": [
+              7405,
+              7406,
+              7407,
+              7408,
+              7409
+            ]
+          },
+          "7411": {
+            "type": "const",
+            "meta": {},
+            "value": null
+          },
+          "7412": {
+            "type": "const",
+            "meta": {
+              "required": true
+            },
+            "value": "office"
+          },
+          "7413": {
+            "type": "const",
+            "meta": {
+              "required": true
+            },
+            "value": "development"
+          },
+          "7414": {
+            "type": "const",
+            "meta": {
+              "required": true
+            },
+            "value": "both"
+          },
+          "7415": {
+            "type": "union",
+            "meta": {},
+            "list": [
+              7412,
+              7413,
+              7414,
+              7411
+            ]
+          },
+          "7416": {
+            "type": "const",
+            "meta": {},
+            "value": null
+          },
+          "7417": {
+            "type": "const",
+            "meta": {
+              "required": true
+            },
+            "value": "compact"
+          },
+          "7418": {
+            "type": "const",
+            "meta": {
+              "required": true
+            },
+            "value": "standard"
+          },
+          "7419": {
+            "type": "const",
+            "meta": {
+              "required": true
+            },
+            "value": "detailed"
+          },
+          "7420": {
+            "type": "union",
+            "meta": {},
+            "list": [
+              7417,
+              7418,
+              7419,
+              7416
+            ]
+          },
+          "7421": {
+            "type": "const",
+            "meta": {},
+            "value": null
+          },
+          "7422": {
+            "type": "const",
+            "meta": {
+              "required": true
+            },
+            "value": "completed"
+          },
+          "7423": {
+            "type": "const",
+            "meta": {
+              "required": true
+            },
+            "value": "skipped"
+          },
+          "7424": {
+            "type": "const",
+            "meta": {
+              "required": true
+            },
+            "value": "api-key"
+          },
+          "7425": {
+            "type": "union",
+            "meta": {},
+            "list": [
+              7422,
+              7423,
+              7424,
+              7421
+            ]
+          },
+          "7426": {
+            "type": "const",
+            "meta": {
+              "required": true
+            },
+            "value": "compact"
+          },
+          "7427": {
+            "type": "const",
+            "meta": {
+              "required": true
+            },
+            "value": "detailed"
+          },
+          "7428": {
+            "type": "union",
+            "meta": {
+              "default": "compact"
+            },
+            "list": [
+              7426,
+              7427
+            ]
+          },
+          "7429": {
+            "type": "boolean",
+            "meta": {
+              "default": false
+            }
+          },
+          "7430": {
+            "type": "object",
+            "meta": {
+              "default": {}
+            },
+            "dict": {
+              "version": 7404,
+              "step": 7410,
+              "purpose": 7415,
+              "process": 7420,
+              "completion": 7425,
+              "usage": 7428,
+              "developerTools": 7429
+            }
+          }
+        }
+      },
+      "base": {
+        "version": 1,
+        "step": "welcome",
+        "usage": "compact",
+        "developerTools": false
+      },
+      "applies": "live",
+      "secrets": []
+    },
+    {
+      "ns": "ui-theme",
+      "autoGenerate": false,
+      "schema": {
+        "uid": 7488,
+        "refs": {
+          "7478": {
+            "type": "const",
+            "meta": {
+              "required": true
+            },
+            "value": "light"
+          },
+          "7479": {
+            "type": "const",
+            "meta": {
+              "required": true
+            },
+            "value": "dark"
+          },
+          "7480": {
+            "type": "const",
+            "meta": {
+              "required": true
+            },
+            "value": "system"
+          },
+          "7481": {
+            "type": "union",
+            "meta": {
+              "default": "system"
+            },
+            "list": [
+              7478,
+              7479,
+              7480
+            ]
+          },
+          "7482": {
+            "type": "number",
+            "meta": {
+              "step": 1,
+              "min": 10,
+              "max": 22,
+              "default": 14
+            }
+          },
+          "7483": {
+            "type": "number",
+            "meta": {
+              "step": 1,
+              "min": 10,
+              "max": 16,
+              "default": 11
+            }
+          },
+          "7484": {
+            "type": "number",
+            "meta": {
+              "step": 1,
+              "min": 10,
+              "max": 20,
+              "default": 13
+            }
+          },
+          "7485": {
+            "type": "string",
+            "meta": {
+              "default": ""
+            }
+          },
+          "7486": {
+            "type": "string",
+            "meta": {
+              "default": ""
+            }
+          },
+          "7487": {
+            "type": "string",
+            "meta": {
+              "default": ""
+            }
+          },
+          "7488": {
+            "type": "object",
+            "meta": {
+              "default": {}
+            },
+            "dict": {
+              "preference": 7481,
+              "fontSize": 7482,
+              "codeFontSize": 7483,
+              "terminalFontSize": 7484,
+              "textFontFamily": 7485,
+              "codeFontFamily": 7486,
+              "terminalFontFamily": 7487
+            }
+          }
+        }
+      },
+      "base": {
+        "preference": "system",
+        "fontSize": 14,
+        "codeFontSize": 11,
+        "terminalFontSize": 13,
+        "textFontFamily": "",
+        "codeFontFamily": "",
+        "terminalFontFamily": ""
+      },
+      "applies": "live",
+      "secrets": []
+    },
+    {
+      "ns": "ui-settings-general",
+      "autoGenerate": false,
+      "schema": {
+        "uid": 7520,
+        "refs": {
+          "7519": {
+            "type": "string",
+            "meta": {}
+          },
+          "7520": {
+            "type": "object",
+            "meta": {
+              "default": {}
+            },
+            "dict": {
+              "welcomeNoticeVersion": 7519
+            }
+          }
+        }
+      },
+      "base": {},
+      "applies": "live",
+      "secrets": []
+    },
+    {
+      "ns": "ui-settings-models",
+      "autoGenerate": true,
+      "schema": {
+        "uid": 7523,
+        "refs": {
+          "7522": {
+            "type": "boolean",
+            "meta": {
+              "default": true
+            }
+          },
+          "7523": {
+            "type": "object",
+            "meta": {
+              "default": {}
+            },
+            "dict": {
+              "credentialOnboarding": 7522
+            }
+          }
+        }
+      },
+      "base": {
+        "credentialOnboarding": true
+      },
+      "applies": "live",
+      "secrets": []
+    }
+  ]
+}

@@ -31,7 +31,9 @@ fn build_walker(root: &Path) -> ignore::Walk {
 fn compile_include(include: &str) -> Result<GlobMatcher> {
     match Glob::new(include) {
         Ok(glob) => Ok(glob.compile_matcher()),
-        Err(error) => Err(tool_err(format!("invalid include glob `{include}`: {error}"))),
+        Err(error) => Err(tool_err(format!(
+            "invalid include glob `{include}`: {error}"
+        ))),
     }
 }
 
@@ -86,7 +88,7 @@ impl Tool for GlobTool {
         let mut truncated = false;
         for entry in build_walker(&root) {
             inspected += 1;
-            if inspected % 128 == 0 {
+            if (inspected & 127) == 0 {
                 ensure_not_cancelled(ctx)?;
             }
             let Ok(entry) = entry else { continue };
@@ -96,9 +98,12 @@ impl Tool for GlobTool {
             let path = entry.path();
             let relative = path.strip_prefix(&root).unwrap_or(path);
             let is_match = if basename_only {
-                relative.file_name().is_some_and(|name| matcher.is_match(Path::new(name)))
+                relative
+                    .file_name()
+                    .is_some_and(|name| matcher.is_match(Path::new(name)))
             } else {
-                matcher.is_match(relative) || matcher.is_match(relative.to_string_lossy().replace('\\', "/"))
+                matcher.is_match(relative)
+                    || matcher.is_match(relative.to_string_lossy().replace('\\', "/"))
             };
             if !is_match {
                 continue;
@@ -263,14 +268,17 @@ impl Tool for GrepTool {
         };
 
         if metadata.is_file() {
-            if state.include.is_none_or(|matcher| include_matches(matcher, Path::new(&raw_path))) {
+            if state
+                .include
+                .is_none_or(|matcher| include_matches(matcher, Path::new(&raw_path)))
+            {
                 state.scan_file(&root)?;
             }
         } else if metadata.is_dir() {
             let mut inspected = 0usize;
             for entry in build_walker(&root) {
                 inspected += 1;
-                if inspected % 64 == 0 {
+                if (inspected & 63) == 0 {
                     ensure_not_cancelled(ctx)?;
                 }
                 let Ok(entry) = entry else { continue };
@@ -289,7 +297,9 @@ impl Tool for GrepTool {
                 }
             }
         } else {
-            return Err(tool_err(format!("`{raw_path}` is not a regular file or directory")));
+            return Err(tool_err(format!(
+                "`{raw_path}` is not a regular file or directory"
+            )));
         }
 
         if state.lines.is_empty() && !state.truncated_bytes {

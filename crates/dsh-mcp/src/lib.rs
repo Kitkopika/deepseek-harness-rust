@@ -8,6 +8,7 @@
 //! with the configured URL. Request ids are numeric; server responses with non-numeric ids are ignored.
 
 mod client;
+mod config;
 mod jsonrpc;
 mod transport;
 mod types;
@@ -18,6 +19,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 pub use client::{McpClient, DEFAULT_TIMEOUT, PROTOCOL_VERSION};
+pub use config::load_server_configs;
 pub use jsonrpc::{RpcError, RpcMessage, SseEvent, SseParser};
 pub use types::{
     McpCallResult, McpContent, McpPrompt, McpPromptArgument, McpPromptMessage, McpPromptResult,
@@ -47,9 +49,17 @@ pub enum McpTransportConfig {
         cwd: Option<PathBuf>,
     },
     /// Streamable HTTP: POST JSON-RPC to the configured URL; responses may be JSON or SSE.
-    Http { url: String, #[serde(default)] headers: BTreeMap<String, String> },
+    Http {
+        url: String,
+        #[serde(default)]
+        headers: BTreeMap<String, String>,
+    },
     /// Legacy HTTP+SSE: GET the event stream, then POST messages to the announced endpoint.
-    Sse { url: String, #[serde(default)] headers: BTreeMap<String, String> },
+    Sse {
+        url: String,
+        #[serde(default)]
+        headers: BTreeMap<String, String>,
+    },
 }
 
 /// One configured MCP server.
@@ -63,13 +73,23 @@ pub struct McpServerConfig {
 
 impl McpServerConfig {
     pub fn new(name: impl Into<String>, transport: McpTransportConfig) -> Self {
-        Self { name: name.into(), transport, enabled: true }
+        Self {
+            name: name.into(),
+            transport,
+            enabled: true,
+        }
     }
 }
 
 impl From<McpTransportConfig> for McpServerConfig {
     fn from(transport: McpTransportConfig) -> Self {
         Self::new("mcp", transport)
+    }
+}
+
+impl From<&McpServerConfig> for McpServerConfig {
+    fn from(config: &McpServerConfig) -> Self {
+        config.clone()
     }
 }
 
@@ -105,7 +125,10 @@ mod tests {
         .unwrap();
         assert!(http.enabled);
         assert!(matches!(http.transport, McpTransportConfig::Http { .. }));
-        let from_transport = McpServerConfig::from(McpTransportConfig::Sse { url: "http://127.0.0.1:1/sse".into(), headers: BTreeMap::new() });
+        let from_transport = McpServerConfig::from(McpTransportConfig::Sse {
+            url: "http://127.0.0.1:1/sse".into(),
+            headers: BTreeMap::new(),
+        });
         assert_eq!(from_transport.name, "mcp");
         assert!(from_transport.enabled);
     }

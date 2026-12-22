@@ -33,7 +33,9 @@ fn main() {
         if line.trim().is_empty() {
             continue;
         }
-        let Ok(message) = serde_json::from_str::<Value>(&line) else { continue };
+        let Ok(message) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
         let id = message.get("id").cloned();
         let method = message.get("method").and_then(Value::as_str);
         let params = message.get("params").cloned().unwrap_or(Value::Null);
@@ -50,10 +52,16 @@ fn main() {
                     }
                 }),
             ),
-            Some("ping") => send(&mut stdout, &json!({ "jsonrpc": "2.0", "id": id.unwrap_or(Value::Null), "result": {} })),
+            Some("ping") => send(
+                &mut stdout,
+                &json!({ "jsonrpc": "2.0", "id": id.unwrap_or(Value::Null), "result": {} }),
+            ),
             Some("tools/list") => {
                 // Send a server-initiated ping and defer the list response until the client answers it.
-                send(&mut stdout, &json!({ "jsonrpc": "2.0", "id": "mock-ping-1", "method": "ping" }));
+                send(
+                    &mut stdout,
+                    &json!({ "jsonrpc": "2.0", "id": "mock-ping-1", "method": "ping" }),
+                );
                 send(
                     &mut stdout,
                     &json!({ "jsonrpc": "2.0", "method": "notifications/message", "params": { "level": "info", "data": "tools/list pending" } }),
@@ -63,11 +71,17 @@ fn main() {
             Some("tools/call") => {
                 let Some(id) = id else { continue };
                 let name = params.get("name").and_then(Value::as_str).unwrap_or("");
-                let arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+                let arguments = params
+                    .get("arguments")
+                    .cloned()
+                    .unwrap_or_else(|| json!({}));
                 match name {
                     "echo" => {
                         let text = arguments.get("text").and_then(Value::as_str).unwrap_or("");
-                        send(&mut stdout, &json!({ "jsonrpc": "2.0", "id": id, "result": { "content": [{ "type": "text", "text": text }] } }));
+                        send(
+                            &mut stdout,
+                            &json!({ "jsonrpc": "2.0", "id": id, "result": { "content": [{ "type": "text", "text": text }] } }),
+                        );
                     }
                     "fail" => send(
                         &mut stdout,
@@ -119,7 +133,11 @@ fn main() {
                 }),
             ),
             Some("prompts/get") => {
-                let who = params.get("arguments").and_then(|arguments| arguments.get("who")).and_then(Value::as_str).unwrap_or("world");
+                let who = params
+                    .get("arguments")
+                    .and_then(|arguments| arguments.get("who"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("world");
                 send(
                     &mut stdout,
                     &json!({
@@ -137,7 +155,10 @@ fn main() {
                 // Response to the server-initiated ping: release the deferred tools/list response.
                 if message.get("id").and_then(Value::as_str) == Some("mock-ping-1") {
                     if let Some(list_id) = pending_list.take() {
-                        send(&mut stdout, &json!({ "jsonrpc": "2.0", "id": list_id, "result": tools_list_result() }));
+                        send(
+                            &mut stdout,
+                            &json!({ "jsonrpc": "2.0", "id": list_id, "result": tools_list_result() }),
+                        );
                     }
                 }
             }

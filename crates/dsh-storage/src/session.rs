@@ -56,7 +56,11 @@ impl SessionLog {
     pub fn title(&self) -> Option<String> {
         self.events.iter().rev().find_map(|e| {
             (e.get("type").and_then(Value::as_str) == Some("session/title"))
-                .then(|| e.pointer("/data/title").and_then(Value::as_str).map(str::to_owned))
+                .then(|| {
+                    e.pointer("/data/title")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned)
+                })
                 .flatten()
         })
     }
@@ -176,11 +180,13 @@ impl SessionStore {
                         event_count: log.events.len(),
                         blank: log.is_blank(),
                     }),
-                    Err(err) => tracing::warn!(path = %file.display(), error = %err, "skipping unreadable session"),
+                    Err(err) => {
+                        tracing::warn!(path = %file.display(), error = %err, "skipping unreadable session")
+                    }
                 }
             }
         }
-        out.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+        out.sort_by_key(|a| std::cmp::Reverse(a.updated_at));
         Ok(out)
     }
 
@@ -189,7 +195,9 @@ impl SessionStore {
             || id.contains('/')
             || id.contains('\\')
             || id.contains("..")
-            || !id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+            || !id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
         {
             return Err(DshError::NotFound(format!("invalid session id {id:?}")));
         }
@@ -225,13 +233,18 @@ impl SessionStore {
             path: file.to_path_buf(),
             compressed,
         };
-        self.cache.write().insert(id.to_owned(), Arc::new(log.clone()));
+        self.cache
+            .write()
+            .insert(id.to_owned(), Arc::new(log.clone()));
         Ok(log)
     }
 
     pub fn create(&self, cwd: &Path, agent_preset: Option<String>) -> Result<SessionLog> {
         let header = SessionHeader::new(cwd.to_string_lossy(), agent_preset);
-        let dir = self.root.join(dsh_core::DshPaths::project_dir_name(cwd)).join(&header.id);
+        let dir = self
+            .root
+            .join(dsh_core::DshPaths::project_dir_name(cwd))
+            .join(&header.id);
         std::fs::create_dir_all(&dir)?;
         let path = dir.join("session.v4.jsonl.zstd");
         let header_line = serde_json::to_string(&header)?;
@@ -242,11 +255,19 @@ impl SessionStore {
             path,
             compressed: true,
         };
-        self.cache.write().insert(log.header.id.clone(), Arc::new(log.clone()));
+        self.cache
+            .write()
+            .insert(log.header.id.clone(), Arc::new(log.clone()));
         Ok(log)
     }
 
-    pub fn append(&self, id: &str, event_type: &str, data: Value, opts: EventOptions) -> Result<Value> {
+    pub fn append(
+        &self,
+        id: &str,
+        event_type: &str,
+        data: Value,
+        opts: EventOptions,
+    ) -> Result<Value> {
         let lock = self.lock_for(id);
         let _guard = lock.lock();
         let mut log = self.load(id)?;
@@ -304,12 +325,20 @@ impl SessionStore {
             Some(cut) => source
                 .events
                 .iter()
-                .filter(|e| e.get("seq").and_then(Value::as_i64).map(|s| s <= cut).unwrap_or(false))
+                .filter(|e| {
+                    e.get("seq")
+                        .and_then(Value::as_i64)
+                        .map(|s| s <= cut)
+                        .unwrap_or(false)
+                })
                 .cloned()
                 .collect(),
             None => source.events.clone(),
         };
-        let dir = self.root.join(dsh_core::DshPaths::project_dir_name(&cwd)).join(&header.id);
+        let dir = self
+            .root
+            .join(dsh_core::DshPaths::project_dir_name(&cwd))
+            .join(&header.id);
         let log = SessionLog {
             header,
             events,
@@ -319,7 +348,9 @@ impl SessionStore {
         let path = self.save_as(&log, &dir)?;
         let mut log = log;
         log.path = path;
-        self.cache.write().insert(log.header.id.clone(), Arc::new(log.clone()));
+        self.cache
+            .write()
+            .insert(log.header.id.clone(), Arc::new(log.clone()));
         Ok(log)
     }
 }
@@ -329,8 +360,13 @@ fn session_file(dir: &Path) -> Option<PathBuf> {
     let mut best: Option<(u32, bool, PathBuf)> = None;
     for entry in std::fs::read_dir(dir).ok()?.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
-        let Some(caps) = re.captures(&name) else { continue };
-        let version = caps.get(1).and_then(|m| m.as_str().parse::<u32>().ok()).unwrap_or(0);
+        let Some(caps) = re.captures(&name) else {
+            continue;
+        };
+        let version = caps
+            .get(1)
+            .and_then(|m| m.as_str().parse::<u32>().ok())
+            .unwrap_or(0);
         let compressed = caps.get(2).is_some();
         let candidate = (version, compressed, entry.path());
         if best
@@ -358,25 +394,34 @@ fn read_log(path: &Path) -> Result<(SessionHeader, Vec<Value>, bool)> {
     } else {
         std::fs::read(path)?
     };
-    let text = String::from_utf8(raw).map_err(|e| DshError::Storage(format!("non-UTF8 session {}: {e}", path.display())))?;
+    let text = String::from_utf8(raw)
+        .map_err(|e| DshError::Storage(format!("non-UTF8 session {}: {e}", path.display())))?;
     let mut lines = text.lines().filter(|l| !l.trim().is_empty());
     let header_line = lines
         .next()
         .ok_or_else(|| DshError::Storage(format!("empty session log {}", path.display())))?;
-    let header_value: Value = serde_json::from_str(header_line)
-        .map_err(|e| DshError::Storage(format!("invalid session header {}: {e}", path.display())))?;
+    let header_value: Value = serde_json::from_str(header_line).map_err(|e| {
+        DshError::Storage(format!("invalid session header {}: {e}", path.display()))
+    })?;
     if header_value.get("type").and_then(Value::as_str) != Some("session") {
-        return Err(DshError::Storage(format!("session header missing in {}", path.display())));
+        return Err(DshError::Storage(format!(
+            "session header missing in {}",
+            path.display()
+        )));
     }
-    let version = header_value.get("version").and_then(Value::as_u64).unwrap_or(0) as u32;
+    let version = header_value
+        .get("version")
+        .and_then(Value::as_u64)
+        .unwrap_or(0) as u32;
     if version > 4 {
         return Err(DshError::Storage(format!(
             "session {} uses unsupported future version {version}",
             path.display()
         )));
     }
-    let header: SessionHeader = serde_json::from_value(header_value)
-        .map_err(|e| DshError::Storage(format!("invalid session header {}: {e}", path.display())))?;
+    let header: SessionHeader = serde_json::from_value(header_value).map_err(|e| {
+        DshError::Storage(format!("invalid session header {}: {e}", path.display()))
+    })?;
     let mut events = Vec::new();
     for (idx, line) in lines.enumerate() {
         match serde_json::from_str::<Value>(line) {
@@ -400,7 +445,9 @@ fn encode_frame(line: &str, checksum: bool) -> Result<Vec<u8>> {
         .map_err(|e| DshError::Storage(format!("zstd checksum: {e}")))?;
     encoder.write_all(line.as_bytes())?;
     encoder.write_all(b"\n")?;
-    encoder.finish().map_err(|e| DshError::Storage(format!("zstd finish: {e}")))
+    encoder
+        .finish()
+        .map_err(|e| DshError::Storage(format!("zstd finish: {e}")))
 }
 
 fn write_frame(path: &Path, line: &str, compressed: bool) -> Result<()> {
@@ -433,7 +480,12 @@ mod tests {
         std::fs::create_dir_all(&cwd).unwrap();
         let log = store.create(&cwd, Some("standard".into())).unwrap();
         store
-            .append(&log.header.id, "user/message", json!({"content":[{"type":"text","text":"hi"}]}), EventOptions::default())
+            .append(
+                &log.header.id,
+                "user/message",
+                json!({"content":[{"type":"text","text":"hi"}]}),
+                EventOptions::default(),
+            )
             .unwrap();
         let reloaded = SessionStore::new(dir.path()).load(&log.header.id).unwrap();
         assert_eq!(reloaded.events.len(), 1);

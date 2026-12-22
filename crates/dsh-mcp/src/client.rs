@@ -53,7 +53,8 @@ struct ReadResourceResult {
 }
 
 fn decode<T: DeserializeOwned>(value: Value, method: &str) -> Result<T> {
-    serde_json::from_value(value).map_err(|e| DshError::Protocol(format!("invalid {method} result: {e}")))
+    serde_json::from_value(value)
+        .map_err(|e| DshError::Protocol(format!("invalid {method} result: {e}")))
 }
 
 /// Connected MCP server. Call [`McpClient::shutdown`] when done; dropping a stdio client kills its child.
@@ -85,10 +86,16 @@ impl McpClient {
     }
 
     /// Connect with an explicit per-request timeout (also bounds the startup handshake).
-    pub async fn connect_with_timeout(config: impl Into<McpServerConfig>, timeout: Duration) -> Result<Self> {
+    pub async fn connect_with_timeout(
+        config: impl Into<McpServerConfig>,
+        timeout: Duration,
+    ) -> Result<Self> {
         let config = config.into();
         if !config.enabled {
-            return Err(DshError::Config(format!("MCP server '{}' is disabled", config.name)));
+            return Err(DshError::Config(format!(
+                "MCP server '{}' is disabled",
+                config.name
+            )));
         }
         let transport = Transport::start(&config.name, &config.transport, timeout).await?;
         let mut client = Self {
@@ -113,20 +120,30 @@ impl McpClient {
             "capabilities": {},
             "clientInfo": { "name": CLIENT_NAME, "version": env!("CARGO_PKG_VERSION") },
         });
-        let result = self.transport.request("initialize", Some(params), self.timeout).await?;
+        let result = self
+            .transport
+            .request("initialize", Some(params), self.timeout)
+            .await?;
         let object = result
             .as_object()
             .ok_or_else(|| DshError::Protocol("initialize result must be an object".to_string()))?;
         let version = object
             .get("protocolVersion")
             .and_then(Value::as_str)
-            .ok_or_else(|| DshError::Protocol("initialize result is missing protocolVersion".to_string()))?;
+            .ok_or_else(|| {
+                DshError::Protocol("initialize result is missing protocolVersion".to_string())
+            })?;
         self.protocol_version = version.to_string();
         self.transport.set_protocol_version(&self.protocol_version);
         self.server_info = object.get("serverInfo").cloned();
         self.server_capabilities = object.get("capabilities").cloned();
-        self.instructions = object.get("instructions").and_then(Value::as_str).map(str::to_string);
-        self.transport.notify("notifications/initialized", None, self.timeout).await?;
+        self.instructions = object
+            .get("instructions")
+            .and_then(Value::as_str)
+            .map(str::to_string);
+        self.transport
+            .notify("notifications/initialized", None, self.timeout)
+            .await?;
         Ok(())
     }
 
@@ -153,7 +170,9 @@ impl McpClient {
                 None => return Ok(items),
             }
         }
-        Err(DshError::Protocol(format!("{method} pagination exceeded {MAX_PAGES} pages")))
+        Err(DshError::Protocol(format!(
+            "{method} pagination exceeded {MAX_PAGES} pages"
+        )))
     }
 
     /// List every tool, following `nextCursor` pagination.
@@ -167,7 +186,12 @@ impl McpClient {
 
     /// List every tool already converted to harness tool definitions.
     pub async fn list_tool_definitions(&self) -> Result<Vec<ToolDefinition>> {
-        Ok(self.list_tools().await?.iter().map(McpTool::to_tool_definition).collect())
+        Ok(self
+            .list_tools()
+            .await?
+            .iter()
+            .map(McpTool::to_tool_definition)
+            .collect())
     }
 
     /// Call a tool. MCP tool-level failures return `Ok` with `is_error == true`.
@@ -175,9 +199,18 @@ impl McpClient {
         let arguments = match arguments {
             Value::Null => json!({}),
             Value::Object(map) => Value::Object(map),
-            _ => return Err(DshError::Mcp(format!("tools/call arguments for '{name}' must be a JSON object"))),
+            _ => {
+                return Err(DshError::Mcp(format!(
+                    "tools/call arguments for '{name}' must be a JSON object"
+                )))
+            }
         };
-        let result = self.request("tools/call", Some(json!({ "name": name, "arguments": arguments }))).await?;
+        let result = self
+            .request(
+                "tools/call",
+                Some(json!({ "name": name, "arguments": arguments })),
+            )
+            .await?;
         decode(result, "tools/call")
     }
 
@@ -192,7 +225,9 @@ impl McpClient {
 
     /// Read a resource by URI; returns every content entry the server sent.
     pub async fn read_resource(&self, uri: &str) -> Result<Vec<McpResourceContents>> {
-        let result = self.request("resources/read", Some(json!({ "uri": uri }))).await?;
+        let result = self
+            .request("resources/read", Some(json!({ "uri": uri })))
+            .await?;
         let page: ReadResourceResult = decode(result, "resources/read")?;
         Ok(page.contents)
     }
@@ -207,13 +242,19 @@ impl McpClient {
     }
 
     /// Fetch a prompt by name with optional string arguments.
-    pub async fn get_prompt(&self, name: &str, arguments: Option<&Map<String, Value>>) -> Result<McpPromptResult> {
+    pub async fn get_prompt(
+        &self,
+        name: &str,
+        arguments: Option<&Map<String, Value>>,
+    ) -> Result<McpPromptResult> {
         let mut params = Map::new();
         params.insert("name".to_string(), Value::String(name.to_string()));
         if let Some(arguments) = arguments {
             params.insert("arguments".to_string(), Value::Object(arguments.clone()));
         }
-        let result = self.request("prompts/get", Some(Value::Object(params))).await?;
+        let result = self
+            .request("prompts/get", Some(Value::Object(params)))
+            .await?;
         decode(result, "prompts/get")
     }
 

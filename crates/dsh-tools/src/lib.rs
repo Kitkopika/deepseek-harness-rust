@@ -108,7 +108,10 @@ impl ToolRegistry {
     }
 
     pub fn definitions(&self) -> Vec<ToolDefinition> {
-        self.tools.iter().map(|(_, tool)| tool.definition()).collect()
+        self.tools
+            .iter()
+            .map(|(_, tool)| tool.definition())
+            .collect()
     }
 
     pub fn has(&self, name: &str) -> bool {
@@ -123,9 +126,9 @@ impl ToolRegistry {
     }
 
     pub async fn execute(&self, name: &str, args: Value, ctx: &ToolContext) -> Result<String> {
-        let tool = self.get(name).ok_or_else(|| {
-            DshError::NotFound(format!("unknown tool: {name}"))
-        })?;
+        let tool = self
+            .get(name)
+            .ok_or_else(|| DshError::NotFound(format!("unknown tool: {name}")))?;
         ctx.check_cancelled()?;
         tool.execute(args, ctx).await
     }

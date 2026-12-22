@@ -23,7 +23,9 @@ fn sse_response(body: impl Into<Body>) -> Response {
 }
 
 fn session_header(headers: &HeaderMap) -> Option<&str> {
-    headers.get("mcp-session-id").and_then(|value| value.to_str().ok())
+    headers
+        .get("mcp-session-id")
+        .and_then(|value| value.to_str().ok())
 }
 
 // ---------------------------------------------------------------------------
@@ -36,8 +38,16 @@ struct HttpState {
     calls: Arc<Mutex<Vec<String>>>,
 }
 
-async fn http_post(State(state): State<HttpState>, headers: HeaderMap, Json(message): Json<Value>) -> Response {
-    let method = message.get("method").and_then(Value::as_str).unwrap_or("").to_string();
+async fn http_post(
+    State(state): State<HttpState>,
+    headers: HeaderMap,
+    Json(message): Json<Value>,
+) -> Response {
+    let method = message
+        .get("method")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
     state.calls.lock().unwrap().push(method.clone());
     let id = message.get("id").cloned();
     match method.as_str() {
@@ -52,7 +62,9 @@ async fn http_post(State(state): State<HttpState>, headers: HeaderMap, Json(mess
                 }
             }))
             .into_response();
-            response.headers_mut().insert("mcp-session-id", "test-session-42".parse().unwrap());
+            response
+                .headers_mut()
+                .insert("mcp-session-id", "test-session-42".parse().unwrap());
             response
         }
         "notifications/initialized" => {
@@ -61,7 +73,12 @@ async fn http_post(State(state): State<HttpState>, headers: HeaderMap, Json(mess
         }
         "tools/list" => {
             assert_eq!(session_header(&headers), Some("test-session-42"));
-            assert_eq!(headers.get("mcp-protocol-version").and_then(|value| value.to_str().ok()), Some("2025-03-26"));
+            assert_eq!(
+                headers
+                    .get("mcp-protocol-version")
+                    .and_then(|value| value.to_str().ok()),
+                Some("2025-03-26")
+            );
             let result = json!({
                 "tools": [{ "name": "echo", "description": "Echo text.", "inputSchema": { "type": "object" } }]
             });
@@ -72,7 +89,10 @@ async fn http_post(State(state): State<HttpState>, headers: HeaderMap, Json(mess
             sse_response(body)
         }
         "tools/call" => {
-            let text = message["params"]["arguments"]["text"].as_str().unwrap_or("").to_string();
+            let text = message["params"]["arguments"]["text"]
+                .as_str()
+                .unwrap_or("")
+                .to_string();
             Json(json!({
                 "jsonrpc": "2.0",
                 "id": id.unwrap(),
@@ -99,7 +119,9 @@ async fn http_delete(State(state): State<HttpState>, headers: HeaderMap) -> Stat
 #[tokio::test]
 async fn streamable_http_uses_session_header_json_and_sse_responses() {
     let state = HttpState::default();
-    let app = Router::new().route("/mcp", post(http_post).delete(http_delete)).with_state(state.clone());
+    let app = Router::new()
+        .route("/mcp", post(http_post).delete(http_delete))
+        .with_state(state.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move {
@@ -108,30 +130,55 @@ async fn streamable_http_uses_session_header_json_and_sse_responses() {
 
     let config = McpServerConfig::new(
         "http-mock",
-        McpTransportConfig::Http { url: format!("http://{address}/mcp"), headers: BTreeMap::new() },
+        McpTransportConfig::Http {
+            url: format!("http://{address}/mcp"),
+            headers: BTreeMap::new(),
+        },
     );
-    let client = McpClient::connect(config).await.expect("connect over streamable HTTP");
+    let client = McpClient::connect(config)
+        .await
+        .expect("connect over streamable HTTP");
     assert_eq!(client.protocol_version(), "2025-03-26");
 
-    let tools = client.list_tools().await.expect("tools/list via SSE response");
+    let tools = client
+        .list_tools()
+        .await
+        .expect("tools/list via SSE response");
     assert_eq!(tools[0].name, "echo");
-    let called = client.call_tool("echo", json!({ "text": "over http" })).await.expect("tools/call via JSON response");
+    let called = client
+        .call_tool("echo", json!({ "text": "over http" }))
+        .await
+        .expect("tools/call via JSON response");
     assert_eq!(called.text(), "over http");
 
     client.shutdown().await.expect("shutdown");
-    assert!(state.deleted.load(Ordering::SeqCst), "shutdown must DELETE the session");
+    assert!(
+        state.deleted.load(Ordering::SeqCst),
+        "shutdown must DELETE the session"
+    );
     assert_eq!(
         state.calls.lock().unwrap().as_slice(),
-        ["initialize", "notifications/initialized", "tools/list", "tools/call"]
+        [
+            "initialize",
+            "notifications/initialized",
+            "tools/list",
+            "tools/call"
+        ]
     );
-    let after = client.list_tools().await.expect_err("requests after shutdown must fail");
+    let after = client
+        .list_tools()
+        .await
+        .expect_err("requests after shutdown must fail");
     assert!(after.to_string().contains("shut down"), "{after}");
     server.abort();
 }
 
 #[tokio::test]
 async fn streamable_http_maps_http_errors_to_mcp_errors() {
-    let app = Router::new().route("/mcp", post(|| async { (StatusCode::INTERNAL_SERVER_ERROR, "server exploded") }));
+    let app = Router::new().route(
+        "/mcp",
+        post(|| async { (StatusCode::INTERNAL_SERVER_ERROR, "server exploded") }),
+    );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move {
@@ -139,9 +186,14 @@ async fn streamable_http_maps_http_errors_to_mcp_errors() {
     });
     let config = McpServerConfig::new(
         "http-fail",
-        McpTransportConfig::Http { url: format!("http://{address}/mcp"), headers: BTreeMap::new() },
+        McpTransportConfig::Http {
+            url: format!("http://{address}/mcp"),
+            headers: BTreeMap::new(),
+        },
     );
-    let error = McpClient::connect(config).await.expect_err("500 must fail the handshake");
+    let error = McpClient::connect(config)
+        .await
+        .expect_err("500 must fail the handshake");
     assert!(error.to_string().contains("500"), "{error}");
     assert!(error.to_string().contains("server exploded"), "{error}");
     server.abort();
@@ -168,13 +220,20 @@ async fn sse_get(State(state): State<SseState>) -> Response {
         .unwrap()
         .send("event: endpoint\ndata: /messages?sessionId=legacy-1\n\n".to_string());
     let stream = futures_util::stream::unfold(receiver, |mut receiver| async move {
-        receiver.recv().await.map(|line| (Ok::<String, Infallible>(line), receiver))
+        receiver
+            .recv()
+            .await
+            .map(|line| (Ok::<String, Infallible>(line), receiver))
     });
     sse_response(Body::from_stream(stream))
 }
 
 async fn sse_post(State(state): State<SseState>, Json(message): Json<Value>) -> StatusCode {
-    let method = message.get("method").and_then(Value::as_str).unwrap_or("").to_string();
+    let method = message
+        .get("method")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
     state.posted.lock().unwrap().push(method.clone());
     if let Some(id) = message.get("id").cloned() {
         let result = match method.as_str() {
@@ -187,7 +246,10 @@ async fn sse_post(State(state): State<SseState>, Json(message): Json<Value>) -> 
                 "tools": [{ "name": "echo", "description": "Echo text.", "inputSchema": { "type": "object" } }]
             }),
             "tools/call" => {
-                let text = message["params"]["arguments"]["text"].as_str().unwrap_or("").to_string();
+                let text = message["params"]["arguments"]["text"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_string();
                 json!({ "content": [{ "type": "text", "text": text }] })
             }
             _ => {
@@ -202,7 +264,10 @@ async fn sse_post(State(state): State<SseState>, Json(message): Json<Value>) -> 
             }
         };
         if let Some(sender) = state.sender.lock().unwrap().clone() {
-            let _ = sender.send(format!("event: message\ndata: {}\n\n", json!({ "jsonrpc": "2.0", "id": id, "result": result })));
+            let _ = sender.send(format!(
+                "event: message\ndata: {}\n\n",
+                json!({ "jsonrpc": "2.0", "id": id, "result": result })
+            ));
         }
     }
     StatusCode::ACCEPTED
@@ -223,20 +288,36 @@ async fn legacy_sse_announces_endpoint_and_correlates_responses() {
 
     let config = McpServerConfig::new(
         "sse-mock",
-        McpTransportConfig::Sse { url: format!("http://{address}/sse"), headers: BTreeMap::new() },
+        McpTransportConfig::Sse {
+            url: format!("http://{address}/sse"),
+            headers: BTreeMap::new(),
+        },
     );
-    let client = McpClient::connect(config).await.expect("connect over legacy SSE");
+    let client = McpClient::connect(config)
+        .await
+        .expect("connect over legacy SSE");
     assert_eq!(client.protocol_version(), "2024-11-05");
     let tools = client.list_tools().await.expect("tools/list over SSE");
     assert_eq!(tools[0].name, "echo");
-    let called = client.call_tool("echo", json!({ "text": "over sse" })).await.expect("tools/call over SSE");
+    let called = client
+        .call_tool("echo", json!({ "text": "over sse" }))
+        .await
+        .expect("tools/call over SSE");
     assert_eq!(called.text(), "over sse");
     client.shutdown().await.expect("shutdown");
     assert_eq!(
         state.posted.lock().unwrap().as_slice(),
-        ["initialize", "notifications/initialized", "tools/list", "tools/call"]
+        [
+            "initialize",
+            "notifications/initialized",
+            "tools/list",
+            "tools/call"
+        ]
     );
-    let after = client.list_tools().await.expect_err("requests after shutdown must fail");
+    let after = client
+        .list_tools()
+        .await
+        .expect_err("requests after shutdown must fail");
     assert!(after.to_string().contains("shut down"), "{after}");
     server.abort();
 }
@@ -254,9 +335,14 @@ async fn legacy_sse_rejects_cross_origin_endpoint() {
     });
     let config = McpServerConfig::new(
         "sse-evil",
-        McpTransportConfig::Sse { url: format!("http://{address}/sse"), headers: BTreeMap::new() },
+        McpTransportConfig::Sse {
+            url: format!("http://{address}/sse"),
+            headers: BTreeMap::new(),
+        },
     );
-    let error = McpClient::connect(config).await.expect_err("cross-origin endpoint must be rejected");
+    let error = McpClient::connect(config)
+        .await
+        .expect_err("cross-origin endpoint must be rejected");
     assert!(error.to_string().contains("same-origin"), "{error}");
     server.abort();
 }

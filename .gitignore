@@ -10,6 +10,9 @@ target/
 dist/
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
+artifacts/
+dist-release/
+release-assets/
 
 # Dependencies
 node_modules/

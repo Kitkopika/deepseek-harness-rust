@@ -78,7 +78,9 @@ fn build_shell_command(command: &str) -> Result<Command> {
         cmd.args(["-c", command]);
         return Ok(cmd);
     }
-    Err(tool_err("no POSIX shell (`bash` or `sh`) was found on PATH"))
+    Err(tool_err(
+        "no POSIX shell (`bash` or `sh`) was found on PATH",
+    ))
 }
 
 #[derive(Default)]
@@ -87,7 +89,10 @@ struct Captured {
     truncated: bool,
 }
 
-async fn read_limited<R: tokio::io::AsyncRead + Unpin>(mut reader: R, cap: usize) -> std::io::Result<Captured> {
+async fn read_limited<R: tokio::io::AsyncRead + Unpin>(
+    mut reader: R,
+    cap: usize,
+) -> std::io::Result<Captured> {
     let cap = cap.max(1);
     let mut captured = Captured::default();
     let mut buffer = [0u8; 8192];
@@ -124,7 +129,9 @@ async fn kill_tree(child: &mut tokio::process::Child, pid: Option<u32>) {
     if let Some(pid) = pid {
         let mut kill = Command::new("taskkill");
         kill.args(["/PID", &pid.to_string(), "/T", "/F"]);
-        kill.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        kill.stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
         let _ = kill.status().await;
     }
     #[cfg(unix)]
@@ -138,7 +145,12 @@ async fn kill_tree(child: &mut tokio::process::Child, pid: Option<u32>) {
     let _ = tokio::time::timeout(KILL_WAIT, child.wait()).await;
 }
 
-fn render_output(stdout: Captured, stderr: Captured, markers: &[String], max_bytes: usize) -> String {
+fn render_output(
+    stdout: Captured,
+    stderr: Captured,
+    markers: &[String],
+    max_bytes: usize,
+) -> String {
     let max_bytes = max_bytes.max(1);
     let out = String::from_utf8_lossy(&stdout.bytes).into_owned();
     let err = String::from_utf8_lossy(&stderr.bytes).into_owned();
@@ -230,8 +242,8 @@ async fn run_shell(command_text: &str, ctx: &ToolContext) -> Result<String> {
         .take()
         .ok_or_else(|| tool_err("failed to capture stderr"))?;
     let cap = ctx.policy.max_output_bytes.max(1);
-    let mut stdout_task = tokio::spawn(read_limited(stdout, cap));
-    let mut stderr_task = tokio::spawn(read_limited(stderr, cap));
+    let stdout_task = tokio::spawn(read_limited(stdout, cap));
+    let stderr_task = tokio::spawn(read_limited(stderr, cap));
     let timeout_secs = ctx.policy.command_timeout_secs;
     let timeout = (timeout_secs > 0).then(|| Duration::from_secs(timeout_secs));
 
@@ -252,7 +264,8 @@ async fn run_shell(command_text: &str, ctx: &ToolContext) -> Result<String> {
         Stop::Exited(status) => {
             let out = join_captured(stdout_task, MAX_CAPTURE_WAIT).await;
             let err = join_captured(stderr_task, MAX_CAPTURE_WAIT).await;
-            let status = status.map_err(|error| tool_err(format!("failed to wait for shell: {error}")))?;
+            let status =
+                status.map_err(|error| tool_err(format!("failed to wait for shell: {error}")))?;
             let code = status.code();
             let markers: Vec<String> = match code {
                 Some(0) => Vec::new(),

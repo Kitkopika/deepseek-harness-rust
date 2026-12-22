@@ -31,11 +31,13 @@ impl CredentialsStore {
         if text.trim().is_empty() {
             return Ok(serde_yaml::Value::Mapping(Default::default()));
         }
-        serde_yaml::from_str(&text).map_err(|e| DshError::Storage(format!("invalid credentials file: {e}")))
+        serde_yaml::from_str(&text)
+            .map_err(|e| DshError::Storage(format!("invalid credentials file: {e}")))
     }
 
     fn save_yaml(&self, value: &serde_yaml::Value) -> Result<()> {
-        let text = serde_yaml::to_string(value).map_err(|e| DshError::Storage(format!("encode credentials: {e}")))?;
+        let text = serde_yaml::to_string(value)
+            .map_err(|e| DshError::Storage(format!("encode credentials: {e}")))?;
         crate::write_atomic(&self.path, text.as_bytes())?;
         #[cfg(unix)]
         {
@@ -85,7 +87,10 @@ impl CredentialsStore {
         }
         let refs_key = serde_yaml::Value::String("refs".into());
         if !root.get(&refs_key).map(|v| v.is_mapping()).unwrap_or(false) {
-            root.insert(refs_key.clone(), serde_yaml::Value::Mapping(Default::default()));
+            root.insert(
+                refs_key.clone(),
+                serde_yaml::Value::Mapping(Default::default()),
+            );
         }
         root.get_mut(&refs_key)
             .and_then(|v| v.as_mapping_mut())
@@ -113,13 +118,16 @@ impl CredentialsStore {
             self.load_yaml()
                 .ok()
                 .and_then(|doc| {
-                    doc.get("refs")
-                        .and_then(|v| v.as_mapping())
-                        .and_then(|m| m.get(serde_yaml::Value::String(reference.to_owned())).cloned())
+                    doc.get("refs").and_then(|v| v.as_mapping()).and_then(|m| {
+                        m.get(serde_yaml::Value::String(reference.to_owned()))
+                            .cloned()
+                    })
                 })
                 .is_some()
         };
-        let env_set = std::env::var(reference).map(|v| !v.trim().is_empty()).unwrap_or(false);
+        let env_set = std::env::var(reference)
+            .map(|v| !v.trim().is_empty())
+            .unwrap_or(false);
         let configured = stored || env_set;
         json!({
             "configured": configured,
@@ -131,8 +139,12 @@ impl CredentialsStore {
 
     pub fn list_records(&self) -> Vec<Value> {
         let _guard = self.lock.lock();
-        let Ok(doc) = self.load_yaml() else { return Vec::new() };
-        let Some(records) = doc.get("records").and_then(|v| v.as_mapping()) else { return Vec::new() };
+        let Ok(doc) = self.load_yaml() else {
+            return Vec::new();
+        };
+        let Some(records) = doc.get("records").and_then(|v| v.as_mapping()) else {
+            return Vec::new();
+        };
         records
             .iter()
             .map(|(k, v)| {

@@ -78,7 +78,3 @@ pub(crate) fn truncate_chars(text: &str, max_chars: usize) -> String {
     out.push_str(&format!("... (line truncated to {max_chars} chars)"));
     out
 }
-
-pub(crate) fn invalid_args(message: impl Into<String>) -> DshError {
-    tool_err(format!("invalid arguments: {}", message.into()))
-}
