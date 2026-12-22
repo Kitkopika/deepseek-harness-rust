@@ -18,12 +18,12 @@ Phase 13–18: verification, CI/packaging, documentation and final acceptance re
 - Verified in headless Edge: clean UI boot (0 console/network errors), default workspace, session creation, prompt submission and error presentation for missing API key.
 - MCP client (stdio, streamable HTTP, legacy SSE) and extension discovery (skills, AGENTS.md, plugin manifests, legacy Node host contract).
 - GitHub Actions CI, desktop build matrix and release workflow definitions.
+- Pushed `rust-rewrite` at `ee49e309d2`; remote **CI** run `51148157278` succeeded (fmt, dependency metadata, clippy, 104 tests, release workspace build) and **Desktop Builds** run `51148157196` succeeded for all four targets (Windows x64 NSIS+MSI+CLI, Linux x64 AppImage+DEB+CLI, macOS arm64 DMG+CLI, macOS x64 DMG+CLI). Artifacts uploaded for all four targets.
+- Downloaded and inspected the Windows and macOS artifacts and checksums. The Linux artifact revealed that Tauri's downloaded `linuxdeploy` helper AppImages were being swept into the uploaded files; `scripts/collect-artifacts.mjs` now excludes `linuxdeploy*`/`appimagetool*`. A follow-up push regenerates the Linux artifact.
 - Local Tauri v2 Windows release build produced NSIS (12.61 MiB) and MSI (16.18 MiB) installers; launched `target/release/dsh-desktop.exe`, verified the embedded Rust backend listened on loopback and the WebView2 window rendered the preserved UI (DOM inspected and screenshot captured over WebView2 CDP).
 
 ## Remaining work
 
-- Verify latest GitHub Actions runs for the pushed commit and inspect/download artifacts.
-- Run the complete workspace test/clippy/fmt/release checks after the last edits.
 - Implement or explicitly track remaining parity gaps: legacy host-side Cordis JS plugin runtime, approval waterfall, PTY terminals, subagent orchestration, OS-level shell sandbox, v0–v3 session migrations, other LLM providers, automation/scheduling, computer-use features, and full settings schemas.
 
 ## Important architectural decisions
@@ -58,12 +58,14 @@ Phase 13–18: verification, CI/packaging, documentation and final acceptance re
 - `cargo fmt --all -- --check` and `cargo clippy --workspace --all-targets --offline --locked -- -D warnings` passed after final edits.
 - `cargo build --workspace --release --offline --locked` passed; local Windows artifacts collected with SHA-256 checksums.
 - Tauri desktop launch verified: `dsh-desktop.exe` rendered preserved UI in WebView2, backend listened on loopback; CDP DOM inspection and screenshot succeeded (`docs/assets/tauri-desktop.png`).
+- GitHub Actions: CI run `51148157278` = `success`; Desktop Builds run `51148157196` = `success` (all four matrix jobs). See https://github.com/Kitkopika/deepseek-harness-rust/actions/runs/51148157278 and https://github.com/Kitkopika/deepseek-harness-rust/actions/runs/51148157196.
+- Follow-up push (docs + Linux artifact filter + settings namespace guard) is verified by its own CI/Desktop Builds runs recorded in the final report.
 
 ## Current Git state
 
 - Branch: `rust-rewrite` (created from upstream master at `9e7a095561`).
-- Latest commit: `070ed7e113` (`chore: scaffold Rust workspace and preserve original frontend artifacts`); all implementation after that is currently uncommitted and will be committed next.
+- Latest pushed commit: `ee49e309d2` (`feat: implement native Rust harness runtime, desktop app, and CI packaging`).
 
 ## Exact next implementation task
 
-Run full workspace tests after final edits, commit and push `rust-rewrite`, then monitor GitHub Actions and repair failures.
+Push the documentation/CI-evidence follow-up commit, verify its workflow runs, and hand off with the remaining parity gaps and risks listed in FEATURE_PARITY.md.

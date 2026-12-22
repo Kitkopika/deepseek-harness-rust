@@ -38,9 +38,9 @@ Status legend: `[x]` done with evidence, `[~]` partial/in progress, `[ ]` not do
 
 - [x] Provider, tools, MCP/extensions, storage and agent unit/integration tests.
 - [x] Workspace `cargo fmt` and `cargo clippy` pass at last run.
-- [ ] Full `cargo test --workspace` after final edits.
-- [x] `cargo build --workspace --release` for CLI; Tauri release build pending verification.
+- [x] Full `cargo test --workspace --offline --locked` after final edits: 104 passed.
+- [x] `cargo build --workspace --release --offline --locked`; local Tauri release NSIS/MSI build verified.
 - [x] Headless Edge boot/chat verification with zero console errors.
-- [ ] Cross-platform GitHub Actions runs, artifact inspection and checksums.
+- [x] Cross-platform GitHub Actions runs succeeded (CI `51148157278`, Desktop Builds `51148157196`); artifacts uploaded with checksums; Windows and both macOS artifacts downloaded and inspected. Linux artifact inspection found `linuxdeploy*` helper AppImages leaking into upload; collector fixed and follow-up run pending.
 - [ ] Final security review and remaining parity audit.
-- [ ] Documentation final pass and commit/push.
+- [~] Documentation final pass and commit/push (initial implementation pushed; CI-evidence follow-up pending).

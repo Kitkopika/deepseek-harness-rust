@@ -11,6 +11,7 @@ rmSync(outDir, { recursive: true, force: true })
 mkdirSync(outDir, { recursive: true })
 
 const wanted = new Set(['.exe', '.msi', '.appimage', '.deb', '.dmg'])
+const buildTools = /^(linuxdeploy|appimagetool)/i
 const collected = []
 function walk(dir) {
   if (!existsSync(dir)) return
@@ -18,7 +19,7 @@ function walk(dir) {
     const full = join(dir, name)
     const st = statSync(full)
     if (st.isDirectory()) walk(full)
-    else if (wanted.has(extname(name).toLowerCase()) && st.size > 0) collected.push(full)
+    else if (wanted.has(extname(name).toLowerCase()) && st.size > 0 && !buildTools.test(name)) collected.push(full)
   }
 }
 walk(join(targetRoot, 'bundle'))

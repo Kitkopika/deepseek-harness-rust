@@ -730,10 +730,10 @@ impl Backend {
     }
 
     pub fn settings_write(&self, ns: &str, section: Value, replace: bool) -> Result<Value> {
-        let existing = self
+        let current = self
             .settings_namespace(ns)
-            .and_then(|v| v.get("user").cloned())
-            .unwrap_or_else(|| json!({}));
+            .ok_or_else(|| DshError::NotFound(format!("settings namespace {ns}")))?;
+        let existing = current.get("user").cloned().unwrap_or_else(|| json!({}));
         let mut merged = existing;
         if replace {
             merged = section;

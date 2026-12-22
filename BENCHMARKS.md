@@ -33,8 +33,10 @@ All numbers below are measured on the same Windows machine; nothing is fabricate
 | Idle CPU | Not measured in baseline | 0.00% over 3 s at process granularity (below measurable resolution) | Not comparable |
 | Idle process count | 3 (`cmd.exe`, `conhost.exe`, `DeepSeek Harness.exe`) | 1 (`dsh-rs.exe`) | 2 fewer |
 | Installed original application | 1,177,725,394 B (1,123.17 MiB), 8,036 files | Tauri app payload is bundled by NSIS/MSI; installed size not measured | Pending |
-| Windows installer size | Original Windows Electron installer not measured locally | NSIS 13,218,679 B (12.61 MiB); MSI 16,969,728 B (16.18 MiB) | Not comparable (original installer not measured) |
-| Linux/macOS installer size | Not measured locally | AppImage/DEB/DMG built by CI; pending remote verification | Pending |
+| Windows installer size | Original Windows Electron installer not measured locally | Local: NSIS 13,218,679 B (12.61 MiB), MSI 16,969,728 B (16.18 MiB). CI build `51148157196`: NSIS 12,958,328 B (12.36 MiB), MSI 16,707,584 B (15.93 MiB) | Not comparable (original installer not measured) |
+| Linux installer size | Original Linux packages not measured locally | CI build `51148157196`: AppImage 95,074,808 B (90.67 MiB), DEB 17,582,710 B (16.77 MiB) | Not comparable |
+| macOS installer size | Original macOS packages not measured locally | CI build `51148157196`: arm64 DMG 18,042,718 B (17.21 MiB); x64 DMG 18,235,349 B (17.39 MiB) | Not comparable |
+| Native CLI binary (CI artifacts) | n/a | Windows 41,280,000 B; Linux 44,401,336 B; macOS arm64 42,248,336 B; macOS x64 43,199,024 B (all include embedded frontend) | n/a |
 | Native CLI binary | n/a | 39.6 MiB (`target/release/dsh-rs.exe`, includes embedded 31.8 MiB frontend) | n/a |
 | Built frontend assets | 33,378,869 B (31.83 MiB), 226 files | Same preserved artifacts (verified by `scripts/verify-frontend.mjs`) | Unchanged by design |
 | Session loading | Not measured | Not measured | Pending |

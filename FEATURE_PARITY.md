@@ -59,5 +59,5 @@ Status vocabulary: **Discovered**, **In progress**, **Implemented**, **Verified*
 | Remote connection / account sign-in | Remote connection and DeepSeek account plugins | Signed-out stubs; no pairing/account sign-in | UI boot no errors | Blocked |
 | Automatic updates | Electron updater | Not implemented; release workflow publishes artifacts | — | Blocked |
 | Tauri desktop shell | Electron main process | Tauri v2 app starts Rust backend and opens loopback window | `cargo check -p dsh-desktop`; local NSIS/MSI build; launched `dsh-desktop.exe`, backend listened on loopback and WebView2 rendered the preserved UI (CDP DOM + [screenshot](docs/assets/tauri-desktop.png)) | Verified (Windows x64 local) |
-| Cross-platform CI packaging | Electron builder workflows | `.github/workflows/{ci,build,release}.yml` for Windows/Linux/macOS | Workflow definitions written; remote runs pending | In progress |
+| Cross-platform CI packaging | Electron builder workflows | `.github/workflows/{ci,build,release}.yml` for Windows/Linux/macOS | CI run `51148157278` success; Desktop Builds run `51148157196` success on all four targets; artifacts uploaded with checksums | Verified (builds); release tag workflow not run |
 | Data migration / backup docs | Upgrade guides/migrations | [MIGRATION.md](MIGRATION.md), backup/rollback procedure | Documentation review | Implemented |
