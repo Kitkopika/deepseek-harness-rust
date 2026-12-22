@@ -1,0 +1,6 @@
+Prebuilt original DeepSeek Harness frontend
+version: 0.3.0-rc.4
+commit: 63fc956
+source: installed upstream app.asar (same release as repository 9e7a095561)
+boot graph: 97 original client plugins
+License: MIT (see repo LICENSE)

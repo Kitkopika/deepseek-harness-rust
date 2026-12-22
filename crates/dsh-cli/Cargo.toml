@@ -1,0 +1,18 @@
+[package]
+name = "dsh-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "dsh-rs"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+dsh-core = { path = "../dsh-core" }
+dsh-server = { path = "../dsh-server" }
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

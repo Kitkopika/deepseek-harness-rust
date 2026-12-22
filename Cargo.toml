@@ -1,0 +1,72 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/dsh-core",
+    "crates/dsh-storage",
+    "crates/dsh-provider",
+    "crates/dsh-tools",
+    "crates/dsh-agent",
+    "crates/dsh-mcp",
+    "crates/dsh-extensions",
+    "crates/dsh-server",
+    "crates/dsh-cli",
+    "apps/desktop/src-tauri",
+]
+
+[workspace.package]
+version = "0.3.0-rc.4"
+edition = "2021"
+license = "MIT"
+authors = ["DeepSeek Harness contributors"]
+repository = "https://github.com/Kitkopika/deepseek-harness-rust"
+rust-version = "1.85"
+
+[workspace.dependencies]
+anyhow = "1"
+async-trait = "0.1"
+axum = { version = "0.8", features = ["ws", "multipart", "macros"] }
+base64 = "0.22"
+bytes = "1"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4", features = ["derive", "env"] }
+futures-util = "0.3"
+globset = "0.4"
+hex = "0.4"
+hmac = "0.12"
+http = "1"
+ignore = "0.4"
+include_dir = "0.7"
+parking_lot = "0.12"
+rand = "0.8"
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls", "gzip"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+sha2 = "0.10"
+similar = "2"
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["fs", "cors", "compression-gzip", "trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+walkdir = "2"
+zstd = "0.13"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
+panic = "abort"
+
+[profile.dev.package."*"]
+opt-level = 1
+
+[profile.dev]
+debug = 0
