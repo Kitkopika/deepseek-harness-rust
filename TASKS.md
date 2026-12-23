@@ -31,7 +31,9 @@ Status legend: `[x]` done with evidence, `[~]` partial/in progress, `[ ]` not do
 - [x] P0 unary RPCs and WS streams for shell boot, workspace, session, chat, settings, models, permissions.
 - [x] Tauri v2 desktop crate with native Rust backend thread and dynamic loopback window.
 - [x] Tauri icon generation and bundle configuration.
+- [x] Rust Edition app icon: orange background, white whale, no label; regenerated ICO/ICNS/PNG and forced rebuild verification in app, NSIS setup and MSI payload.
 - [x] Local Windows installer build (NSIS + MSI) and desktop launch smoke test (WebView2 rendered preserved UI; CDP DOM/screenshot verified).
+- [x] End-to-end NSIS silent install → launch installed app → WebView2 render check → silent uninstall; MSI administrative extraction verified.
 - [~] Remaining optional plugin RPCs (terminal, jobs, schedule, plugin market, account, remote connection, computer-use).
 
 ## Verification and delivery
@@ -41,6 +43,7 @@ Status legend: `[x]` done with evidence, `[~]` partial/in progress, `[ ]` not do
 - [x] Full `cargo test --workspace --offline --locked` after final edits: 104 passed.
 - [x] `cargo build --workspace --release --offline --locked`; local Tauri release NSIS/MSI build verified.
 - [x] Headless Edge boot/chat verification with zero console errors.
-- [x] Cross-platform GitHub Actions runs succeeded (CI `51148157278`, Desktop Builds `51148157196`); artifacts uploaded with checksums; Windows and both macOS artifacts downloaded and inspected. Linux artifact inspection found `linuxdeploy*` helper AppImages leaking into upload; collector fixed and follow-up run pending.
+- [x] Extended benchmark pass: RPC/WS vs original, Edge boot vs original, installed Tauri desktop startup/memory; documented in [BENCHMARKS.md](BENCHMARKS.md).
+- [x] Cross-platform GitHub Actions runs succeeded (CI `51148157278`, Desktop Builds `51148157196`); artifacts uploaded with checksums; Windows and both macOS artifacts downloaded and inspected. Linux artifact inspection found `linuxdeploy*` helper AppImages leaking into upload; collector fixed; follow-up runs `51154515152` (CI) and `51154515295` (Desktop Builds, attempt 2) succeeded, and the corrected Linux artifact was inspected (AppImage + DEB + CLI only).
 - [ ] Final security review and remaining parity audit.
-- [~] Documentation final pass and commit/push (initial implementation pushed; CI-evidence follow-up pending).
+- [~] Documentation final pass and commit/push (initial implementation and CI evidence pushed; Rust Edition icon + benchmark follow-up pending).

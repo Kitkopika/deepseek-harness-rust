@@ -1,5 +1,7 @@
 # DeepSeek Harness — Rust Backend
 
+<img src="docs/assets/icon-rust-edition.png" width="180" alt="DeepSeek Harness: Rust Edition icon — white whale on orange">
+
 DeepSeek Harness is an open-source coding agent and desktop harness originally built on an all-plugin TypeScript/Cordis runtime. This repository is the **Rust rewrite branch**: the desktop runtime, HTTP/WebSocket host, agent loop, DeepSeek provider, native tools, storage, MCP client and extension management are implemented in Rust, while the original web frontend and its 97 shipped browser plugins are preserved as prebuilt upstream artifacts.
 
 > **Status:** active migration, not a complete production release. The original UI boots cleanly against the Rust host, sessions and prompts work, and the core crates are tested. Several advanced subsystems and legacy host-side JavaScript plugin execution remain incomplete. See [FEATURE_PARITY.md](FEATURE_PARITY.md) and [PROGRESS.md](PROGRESS.md) for the exact state.
@@ -13,6 +15,7 @@ The Tauri v2 desktop build starts the same Rust backend and renders the same pre
 ## What is implemented
 
 - **Rust host and desktop runtime**: Axum HTTP server, token/cookie auth, unary RPC, multiplexed WebSocket streams, embedded frontend assets, Tauri v2 desktop shell.
+- **Rust Edition app icon**: orange rounded background with a white whale, no label; generated for Windows ICO, macOS ICNS and Linux PNG from the SVG source in `apps/desktop/src-tauri/icons/`.
 - **Preserved original frontend**: upstream web shell and all 97 shipped client plugin bundles, unchanged, served from `frontend-dist/`. No Node.js is required at runtime.
 - **DeepSeek provider**: native Messages API client with incremental SSE parsing, reasoning deltas/signatures, parallel tool calls, usage and cache accounting, cost calculation, retries and cancellation.
 - **Agent engine**: streaming assistant frames, tool loop, session persistence, context compaction, cancellation and multi-turn history reconstruction.

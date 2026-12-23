@@ -21,6 +21,8 @@ Phase 13–18: verification, CI/packaging, documentation and final acceptance re
 - Pushed `rust-rewrite` at `ee49e309d2`; remote **CI** run `51148157278` succeeded (fmt, dependency metadata, clippy, 104 tests, release workspace build) and **Desktop Builds** run `51148157196` succeeded for all four targets (Windows x64 NSIS+MSI+CLI, Linux x64 AppImage+DEB+CLI, macOS arm64 DMG+CLI, macOS x64 DMG+CLI). Artifacts uploaded for all four targets.
 - Downloaded and inspected the Windows and macOS artifacts and checksums. The Linux artifact revealed that Tauri's downloaded `linuxdeploy` helper AppImages were being swept into the uploaded files; `scripts/collect-artifacts.mjs` now excludes `linuxdeploy*`/`appimagetool*`. A follow-up push regenerates the Linux artifact.
 - Local Tauri v2 Windows release build produced NSIS (12.61 MiB) and MSI (16.18 MiB) installers; launched `target/release/dsh-desktop.exe`, verified the embedded Rust backend listened on loopback and the WebView2 window rendered the preserved UI (DOM inspected and screenshot captured over WebView2 CDP).
+- Rebranded the desktop icon to an orange rounded square with a white whale and no label (SVG + 1024 PNG + generated ICO/ICNS/PNG set); rebuilt NSIS/MSI and verified the embedded icon in the app exe, NSIS setup exe and MSI payload.
+- End-to-end installer test: NSIS silent install exit 0 in 1.48 s, installed app launched and rendered the preserved UI over WebView2, NSIS silent uninstall exit 0 in 0.08 s with install dir removed; MSI administrative extraction exit 0 in 1.07 s with payload icon verified. Original Electron installation untouched.
 
 ## Remaining work
 
@@ -58,13 +60,14 @@ Phase 13–18: verification, CI/packaging, documentation and final acceptance re
 - `cargo fmt --all -- --check` and `cargo clippy --workspace --all-targets --offline --locked -- -D warnings` passed after final edits.
 - `cargo build --workspace --release --offline --locked` passed; local Windows artifacts collected with SHA-256 checksums.
 - Tauri desktop launch verified: `dsh-desktop.exe` rendered preserved UI in WebView2, backend listened on loopback; CDP DOM inspection and screenshot succeeded (`docs/assets/tauri-desktop.png`).
+- Extended benchmarks recorded in [BENCHMARKS.md](BENCHMARKS.md): unary RPC + WebSocket latency vs original, Edge boot to composer vs original (Rust 1,291.8 ms median vs 1,358.5 ms), installed Tauri desktop startup 1,983.3 ms cold / 1,715.3 ms warm and 526.8 MiB cold full process-tree working set.
 - GitHub Actions: CI run `51148157278` = `success`; Desktop Builds run `51148157196` = `success` (all four matrix jobs). See https://github.com/Kitkopika/deepseek-harness-rust/actions/runs/51148157278 and https://github.com/Kitkopika/deepseek-harness-rust/actions/runs/51148157196.
 - Follow-up push (docs + Linux artifact filter + settings namespace guard) is verified by its own CI/Desktop Builds runs recorded in the final report.
 
 ## Current Git state
 
 - Branch: `rust-rewrite` (created from upstream master at `9e7a095561`).
-- Latest pushed commit: `ee49e309d2` (`feat: implement native Rust harness runtime, desktop app, and CI packaging`).
+- Latest pushed baseline before this pass: `2e11df5a8f` (`fix: exclude Linux bundle helper tools from artifacts; record verified CI and desktop results`). The Rust Edition icon, installer verification and extended benchmark documentation are in the follow-up commit recorded in the final report.
 
 ## Exact next implementation task
 
